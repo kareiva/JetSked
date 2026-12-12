@@ -3,7 +3,7 @@
 `build_tiles.py` downloads raw elevation data and converts it to JetSked
 `.jskt` tiles (`docs/elevation-format.md`). Run it on any workstation with
 enough disk and bandwidth, then upload the output's `elevation/` directory to
-`https://qrz.lt/ly2en/jetsked/`, roughly once a year. Upload the tiles before
+`https://qrz.lt/ly2en/`, roughly once a year. Upload the tiles before
 `manifest.json` and `index.json`.
 
 | Model | Source (anonymous HTTPS) | Fills upstream slot |
@@ -28,16 +28,16 @@ floating-point-predictor decoder reads the Copernicus GeoTIFFs.
 
 ```sh
 # Small test area (Lithuania), all models:
-./build_tiles.py --out /srv/www/qrz.lt/ly2en/jetsked --work /srv/jetsked-work \
+./build_tiles.py --out /srv/www/qrz.lt/ly2en --work /srv/jetsked-work \
                  --bbox 53,20,57,27
 
 # The whole world, one model at a time (each run resumes where it stopped):
-./build_tiles.py --out /srv/www/qrz.lt/ly2en/jetsked --work /srv/jetsked-work --models glo90 --workers 8
-./build_tiles.py --out /srv/www/qrz.lt/ly2en/jetsked --work /srv/jetsked-work --models glo30 --workers 8
-./build_tiles.py --out /srv/www/qrz.lt/ly2en/jetsked --work /srv/jetsked-work --models globe
+./build_tiles.py --out /srv/www/qrz.lt/ly2en --work /srv/jetsked-work --models glo90 --workers 8
+./build_tiles.py --out /srv/www/qrz.lt/ly2en --work /srv/jetsked-work --models glo30 --workers 8
+./build_tiles.py --out /srv/www/qrz.lt/ly2en --work /srv/jetsked-work --models globe
 
 # Check every published tile:
-./build_tiles.py --out /srv/www/qrz.lt/ly2en/jetsked --verify
+./build_tiles.py --out /srv/www/qrz.lt/ly2en --verify
 ```
 
 **Behaviour:**

@@ -5,7 +5,7 @@ SQLite tiles. The tiles are produced on the host by
 `tools/elevation/build_tiles.py` and published at:
 
 ```
-https://qrz.lt/ly2en/jetsked/elevation/v1/
+https://qrz.lt/ly2en/elevation/v1/
 ```
 
 ## Layout on the server

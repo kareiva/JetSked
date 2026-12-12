@@ -37,7 +37,7 @@ with AirScout data or protocols. Never use it as a name for anything of ours.
 | C++ standard | C++23 (GCC ≥ 14, Clang ≥ 19). `std::expected`, not `tl::expected`. |
 | Supported distributions | Fedora 44+ and Debian 13 (trixie) only. Ubuntu and Arch are not targets. |
 | External services in tests | OpenSky and Thunderforest are **mocked** in tests. Tests never need real credentials. |
-| Elevation data | GLOBE → GLOBE slot, Copernicus GLO-90 → SRTM3 slot, Copernicus GLO-30 → SRTM1 slot. JetSked **hosts its own preprocessed copies** in its **own `.jskt` format** (`docs/elevation-format.md`) at `https://qrz.lt/ly2en/jetsked/elevation/v1/`, built on the host by `tools/elevation/build_tiles.py`. No AirScout elevation data or format is used. ASTER is dropped for now (it may return as optional). See `docs/data-sources.md` §2. |
+| Elevation data | GLOBE → GLOBE slot, Copernicus GLO-90 → SRTM3 slot, Copernicus GLO-30 → SRTM1 slot. JetSked **hosts its own preprocessed copies** in its **own `.jskt` format** (`docs/elevation-format.md`) at `https://qrz.lt/ly2en/elevation/v1/`, built on the host by `tools/elevation/build_tiles.py`. No AirScout elevation data or format is used. ASTER is dropped for now (it may return as optional). See `docs/data-sources.md` §2. |
 | Aircraft and airport data | Bundle only public-domain or ODbL data. tar1090-db is an opt-in client-side download. No OpenSky or ADSBx data. See `docs/data-sources.md` §3. |
 | Privacy | The rules in `docs/privacy.md` are binding: no automatic phone-home, no fingerprinting, no DX uploads, no upload feature without HTTPS. No station database ships by default. |
 | Plane feeds | Per `docs/plane-feeds.md`. Feeds may send the HTTP library's User-Agent, set explicitly and never browser-like. |

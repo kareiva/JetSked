@@ -40,3 +40,42 @@ TEST_CASE("settings from a newer JetSked are rejected", "[core][settings]")
     REQUIRE_FALSE(s.has_value());
     CHECK(s.error().message.contains("newer"));
 }
+
+TEST_CASE("elevation defaults point at the JetSked mirror", "[core][settings]")
+{
+    const Settings s;
+    CHECK(s.elevation_mirror_url == u"https://qrz.lt/ly2en/elevation/v1/");
+    CHECK(s.elevation_model == u"glo90");
+}
+
+TEST_CASE("elevation settings are validated on load", "[core][settings]")
+{
+    const QTemporaryDir tmp;
+    const QString file = tmp.filePath("jetsked.ini");
+    const auto load = [&](const char *ini) {
+        QFile f(file);
+        REQUIRE(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        f.write(ini);
+        f.close();
+        auto s = Settings::load(file);
+        REQUIRE(s.has_value());
+        return *s;
+    };
+
+    Settings s = load("[elevation]\nmirror=https://example.org/dem\nmodel=glo30\n");
+    CHECK(s.elevation_mirror_url == u"https://example.org/dem/");
+    CHECK(s.elevation_model == u"glo30");
+
+    s = load("[elevation]\nmirror=http://example.org/dem/\nmodel=aster1\n");
+    CHECK(s.elevation_mirror_url == jetsked::kDefaultElevationMirrorUrl); // plain HTTP refused
+    CHECK(s.elevation_model == jetsked::kDefaultElevationModel);
+
+    s = load("[elevation]\nmirror=https://user:pw@example.org/\n");
+    CHECK(s.elevation_mirror_url == jetsked::kDefaultElevationMirrorUrl);
+
+    Settings custom;
+    custom.elevation_mirror_url = QStringLiteral("https://mirror.example/v1/");
+    custom.elevation_model = QStringLiteral("globe");
+    REQUIRE(custom.save(file).has_value());
+    CHECK(Settings::load(file).value() == custom);
+}

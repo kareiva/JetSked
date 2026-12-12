@@ -32,9 +32,9 @@ milestone it blocks.
   - finish glo90, run `--verify`, and note the output size;
   - run glo30 (estimated 15–20 h, bandwidth-bound) and globe (NOAA is slow,
     ~5 h);
-  - upload `elevation/v1/` to `https://qrz.lt/ly2en/jetsked/`, tiles first
+  - upload `elevation/v1/` to `https://qrz.lt/ly2en/`, tiles first
     and the manifests and `index.json` last;
-  - check that `https://qrz.lt/ly2en/jetsked/elevation/v1/index.json` loads.
+  - check that `https://qrz.lt/ly2en/elevation/v1/index.json` loads.
 
   **Blocks:** Milestone 2 (elevation).
 

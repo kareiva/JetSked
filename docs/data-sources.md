@@ -70,7 +70,7 @@ caches stay compatible.
 | ASTER3 / ASTER1 | **Dropped for now.** It may come back later as an optional model, served from our own preprocessed mirror; fetching it needs an Earthdata account. |
 
 **JetSked hosts its own preprocessed copies** of the GLOBE and Copernicus
-tiles at `https://qrz.lt/ly2en/jetsked/elevation/v1/`, in JetSked's own
+tiles at `https://qrz.lt/ly2en/elevation/v1/`, in JetSked's own
 `.jskt` format (`docs/elevation-format.md`). They are built on the host by
 `tools/elevation/build_tiles.py`. The mirror carries the Copernicus notices
 above in `NOTICE.txt`. **airscout.eu elevation data is not used.**

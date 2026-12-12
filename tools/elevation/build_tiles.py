@@ -427,7 +427,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True, type=Path,
                     help="output root; tiles go to OUT/elevation/v1/ (point it at the web root "
-                         "served as https://qrz.lt/ly2en/jetsked/)")
+                         "served as https://qrz.lt/ly2en/)")
     ap.add_argument("--work", type=Path, default=Path("./jetsked-work"), help="download cache")
     ap.add_argument("--models", default="globe,glo90,glo30", help="comma list of globe,glo90,glo30")
     ap.add_argument("--bbox", help="S,W,N,E in degrees, e.g. 53,20,57,27 (default: whole world)")
