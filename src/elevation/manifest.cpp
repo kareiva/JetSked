@@ -30,7 +30,7 @@ Result<QJsonObject> parseObject(const QByteArray &json)
     const QJsonDocument doc = QJsonDocument::fromJson(json, &err);
     if (err.error != QJsonParseError::NoError || !doc.isObject())
         return fail(tr("invalid JSON: %1").arg(err.errorString()));
-    const QJsonObject o = doc.object();
+    QJsonObject o = doc.object();
     if (o.value(u"format").toString() != kFormat || o.value(u"version").toInt(-1) != kVersion)
         return fail(tr("not a version %1 JetSked elevation file").arg(kVersion));
     return o;

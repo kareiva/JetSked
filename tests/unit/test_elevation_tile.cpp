@@ -73,7 +73,7 @@ void writeTile(const std::filesystem::path &dir, const TileHeader &h,
             s[(static_cast<std::size_t>(r) * h.cols) + c] = f(h.lat0 - (r * h.dlat), h.lon0 + (c * h.dlon));
     auto blob = encodeTile(h, s);
     REQUIRE(blob);
-    const std::filesystem::path p = dir / tileRelPath({h.south, h.west});
+    const std::filesystem::path p = dir / tileRelPath({.south = h.south, .west = h.west});
     std::filesystem::create_directories(p.parent_path());
     std::ofstream(p, std::ios::binary)
         .write(reinterpret_cast<const char *>(blob->data()),
@@ -198,7 +198,7 @@ TEST_CASE("broken tiles are rejected", "[elevation]")
 
 TEST_CASE("bilinear sampling across tile edges", "[elevation]")
 {
-    QTemporaryDir tmp;
+    const QTemporaryDir tmp;
     REQUIRE(tmp.isValid());
     const std::filesystem::path dir = tmp.path().toStdString();
     for (int s = 53; s <= 55; ++s)
@@ -206,8 +206,10 @@ TEST_CASE("bilinear sampling across tile edges", "[elevation]")
             writeTile(dir, copernicusHeader(s, w), linear);
 
     const TileStore store(dir, Model::Glo90);
-    for (const GeoPoint p : {GeoPoint{54.68, 25.28}, GeoPoint{54.03, 25.97}, GeoPoint{54.99, 25.01},
-                             GeoPoint{54.0, 25.0}, GeoPoint{54.95, 25.95}, GeoPoint{54.5, 25.999}}) {
+    for (const GeoPoint p :
+         {GeoPoint{.lat_deg = 54.68, .lon_deg = 25.28}, GeoPoint{.lat_deg = 54.03, .lon_deg = 25.97},
+          GeoPoint{.lat_deg = 54.99, .lon_deg = 25.01}, GeoPoint{.lat_deg = 54.0, .lon_deg = 25.0},
+          GeoPoint{.lat_deg = 54.95, .lon_deg = 25.95}, GeoPoint{.lat_deg = 54.5, .lon_deg = 25.999}}) {
         const auto s = store.elevationAt(p);
         INFO(p.lat_deg << ", " << p.lon_deg);
         REQUIRE(s.elevation_m);
@@ -218,7 +220,7 @@ TEST_CASE("bilinear sampling across tile edges", "[elevation]")
 
 TEST_CASE("GLOBE-style pixel-is-area tiles", "[elevation]")
 {
-    QTemporaryDir tmp;
+    const QTemporaryDir tmp;
     const std::filesystem::path dir = tmp.path().toStdString();
     for (int s = 53; s <= 55; ++s)
         for (int w = 24; w <= 26; ++w) {
@@ -228,7 +230,9 @@ TEST_CASE("GLOBE-style pixel-is-area tiles", "[elevation]")
             writeTile(dir, h, linear);
         }
     const TileStore store(dir, Model::Globe);
-    for (const GeoPoint p : {GeoPoint{54.99, 25.01}, GeoPoint{54.01, 25.99}, GeoPoint{54.5, 25.5}}) {
+    for (const GeoPoint p :
+         {GeoPoint{.lat_deg = 54.99, .lon_deg = 25.01}, GeoPoint{.lat_deg = 54.01, .lon_deg = 25.99},
+          GeoPoint{.lat_deg = 54.5, .lon_deg = 25.5}}) {
         const auto s = store.elevationAt(p);
         REQUIRE(s.elevation_m);
         CHECK(*s.elevation_m == Approx(terrain(p.lat_deg, p.lon_deg)).margin(1e-6));
@@ -237,7 +241,7 @@ TEST_CASE("GLOBE-style pixel-is-area tiles", "[elevation]")
 
 TEST_CASE("missing tiles, no-data and the glo30 to glo90 fallback", "[elevation]")
 {
-    QTemporaryDir tmp;
+    const QTemporaryDir tmp;
     const std::filesystem::path root = tmp.path().toStdString();
     // glo90 covers N54E025; glo30 has only N54E024, whose east half is no-data.
     writeTile(root / "glo90", copernicusHeader(54, 25), linear);
@@ -251,8 +255,8 @@ TEST_CASE("missing tiles, no-data and the glo30 to glo90 fallback", "[elevation]
 
     SECTION("a glo30 tile absent from its manifest uses glo90")
     {
-        glo30.setPublishedTiles(std::set<TileKey>{{54, 24}});
-        const auto s = src.elevationAt({54.5, 25.5});
+        glo30.setPublishedTiles(std::set<TileKey>{{.south = 54, .west = 24}});
+        const auto s = src.elevationAt({.lat_deg = 54.5, .lon_deg = 25.5});
         CHECK(s.elevation_m == Approx(terrain(54.5, 25.5)));
         CHECK(s.complete);
     }
@@ -265,14 +269,14 @@ TEST_CASE("missing tiles, no-data and the glo30 to glo90 fallback", "[elevation]
     }
     SECTION("a published tile that is not on disk marks the result incomplete")
     {
-        glo30.setPublishedTiles(std::set<TileKey>{{54, 24}, {10, 10}});
-        const auto s = src.elevationAt({10.5, 10.5});
+        glo30.setPublishedTiles(std::set<TileKey>{{.south = 54, .west = 24}, {.south = 10, .west = 10}});
+        const auto s = src.elevationAt({.lat_deg = 10.5, .lon_deg = 10.5});
         CHECK(s.elevation_m == 0.0);
         CHECK_FALSE(s.complete);
     }
     SECTION("a corrupt tile marks the result incomplete")
     {
-        const std::filesystem::path p = root / "glo30" / tileRelPath({20, 20});
+        const std::filesystem::path p = root / "glo30" / tileRelPath({.south = 20, .west = 20});
         std::filesystem::create_directories(p.parent_path());
         std::ofstream(p) << "not a tile";
         CHECK_FALSE(src.elevationAt({20.5, 20.5}).complete);
@@ -281,7 +285,7 @@ TEST_CASE("missing tiles, no-data and the glo30 to glo90 fallback", "[elevation]
 
 TEST_CASE("the tile cache evicts but keeps answering", "[elevation]")
 {
-    QTemporaryDir tmp;
+    const QTemporaryDir tmp;
     const std::filesystem::path dir = tmp.path().toStdString();
     for (int w = 24; w <= 26; ++w)
         writeTile(dir, copernicusHeader(54, w), linear);
@@ -305,7 +309,7 @@ TEST_CASE("manifest parsing", "[elevation]")
     CHECK(m->model == Model::Glo90);
     CHECK(m->resolution_arcsec == 3);
     REQUIRE(m->tiles.size() == 1);
-    const ManifestTile &t = m->tiles.at({54, 25});
+    const ManifestTile &t = m->tiles.at({.south = 54, .west = 25});
     CHECK(t.bytes == 1234);
     CHECK(t.min == -5);
     CHECK(t.max == 293);
@@ -333,10 +337,14 @@ TEST_CASE("index parsing and manifest diffs", "[elevation]")
 
     Manifest a;
     Manifest b;
-    a.tiles[{1, 1}] = {"N01/N01E001.jskt", 1, std::string(64, 'a'), 0, 0};
-    a.tiles[{2, 2}] = {"N02/N02E002.jskt", 1, std::string(64, 'b'), 0, 0};
-    b.tiles[{2, 2}] = {"N02/N02E002.jskt", 1, std::string(64, 'c'), 0, 0};
-    b.tiles[{3, 3}] = {"N03/N03E003.jskt", 1, std::string(64, 'd'), 0, 0};
+    a.tiles[{.south = 1, .west = 1}] = {
+        .path = "N01/N01E001.jskt", .bytes = 1, .sha256 = std::string(64, 'a'), .min = 0, .max = 0};
+    a.tiles[{.south = 2, .west = 2}] = {
+        .path = "N02/N02E002.jskt", .bytes = 1, .sha256 = std::string(64, 'b'), .min = 0, .max = 0};
+    b.tiles[{.south = 2, .west = 2}] = {
+        .path = "N02/N02E002.jskt", .bytes = 1, .sha256 = std::string(64, 'c'), .min = 0, .max = 0};
+    b.tiles[{.south = 3, .west = 3}] = {
+        .path = "N03/N03E003.jskt", .bytes = 1, .sha256 = std::string(64, 'd'), .min = 0, .max = 0};
     const ManifestDiff d = diffManifests(a, b);
     CHECK(d.fetch == std::vector<TileKey>{{2, 2}, {3, 3}});
     CHECK(d.remove == std::vector<TileKey>{{1, 1}});

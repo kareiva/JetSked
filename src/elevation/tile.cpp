@@ -58,7 +58,7 @@ template <typename T> void writeLe(std::vector<std::byte> &d, std::size_t off, T
     else
         v = static_cast<U>(value);
     for (std::size_t i = 0; i < sizeof(U); ++i)
-        d[off + i] = static_cast<std::byte>((v >> (8U * i)) & 0xFFU);
+        d[off + i] = static_cast<std::byte>((static_cast<std::uint64_t>(v) >> (8U * i)) & 0xFFU);
 }
 
 std::vector<std::byte> samplesToBytes(std::span<const std::int16_t> s)

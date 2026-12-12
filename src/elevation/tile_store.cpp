@@ -56,7 +56,7 @@ TileStore::Lookup TileStore::tile(TileKey key) const
                         : decoded.error().message);
         return {.state = State::Corrupt, .tile = nullptr};
     }
-    auto const shared = std::make_shared<const Tile>(std::move(*decoded));
+    const auto shared = std::make_shared<const Tile>(std::move(*decoded));
 
     const std::scoped_lock lock(m_mutex);
     if (const auto it = m_index.find(key); it != m_index.end())
