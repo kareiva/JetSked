@@ -1,0 +1,3 @@
+[submodule "AirScout"]
+	path = AirScout
+	url = https://github.com/dl2alf/AirScout
