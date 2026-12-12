@@ -22,6 +22,30 @@ with AirScout data or protocols. Never use it as a name for anything of ours.
 **Hosting.** The repository lives on GitHub, and CI is GitHub Actions
 (`.github/workflows/`).
 
+**Project decisions (settled by the maintainer; do not change them):**
+
+| Topic | Decision |
+|---|---|
+| Copyright line | `Copyright (C) 2026 The JetSked contributors` in every source file, next to the SPDX line. |
+| Contributions | DCO sign-off (`Signed-off-by:`) is required on every commit. Humans make the commits. |
+| Application ID | `io.github.kareiva.JetSked`. Use it for the `.desktop` file, AppStream metainfo, Flatpak and the D-Bus name. |
+| Package / binary name | `jetsked` (GUI) and `jetsked-cli`. |
+| Versioning | SemVer, starting at `0.1.0`. Release tags are `vX.Y.Z`. |
+| Artwork | New JetSked artwork, or freely licensed GPL-compatible icons recorded in `THIRD_PARTY.md`. **Never reuse upstream icons or images.** |
+| Test framework | Catch2 v3. |
+| Charts | Qt Charts. |
+| Supported distributions | Fedora 44+ and Debian 13 (trixie) only. Ubuntu and Arch are not targets. |
+| External services in tests | OpenSky and Thunderforest are **mocked** in tests. Tests never need real credentials. |
+| Elevation data | GLOBE → GLOBE slot, Copernicus GLO-90 → SRTM3 slot, Copernicus GLO-30 → SRTM1 slot. JetSked **hosts its own preprocessed copies**. ASTER is dropped for now (it may return as optional). See `docs/data-sources.md` §2. |
+| Aircraft and airport data | Bundle only public-domain or ODbL data. tar1090-db is an opt-in client-side download. No OpenSky or ADSBx data. See `docs/data-sources.md` §3. |
+| Privacy | The rules in `docs/privacy.md` are binding: no automatic phone-home, no fingerprinting, no DX uploads, no upload feature without HTTPS. No station database ships by default. |
+| Plane feeds | Per `docs/plane-feeds.md`. Feeds may send the HTTP library's User-Agent, set explicitly and never browser-like. |
+| Map | OSM by default, OpenTopoMap second, no pre-seeded cache, no shipped keys. Tiles send the `JetSked/<version>` User-Agent. See `docs/map-providers.md`. |
+
+**Asking the human.** The maintainer handles accounts, credentials and
+contacting people. When work actually needs one of them (for example a real
+OpenSky login for a manual check), stop and ask; do not work around it.
+
 **Git is human-only.** A human creates every commit, reviews it and pushes it.
 Agents never change git state.
 
@@ -50,7 +74,7 @@ Source: `AirScout/LICENSE` (2793 lines, last revised 2021-04-14). Its key facts:
 | LibADSB (port of openskynetwork/java-adsb) | GPL-3.0 | Porting it is fine. |
 | SerializableGenerics | GPL-3.0 | Not needed. Do not port. |
 | GMap.NET (Great Maps) | MIT | Replace it with our own slippy-map widget. Keep attribution if we copy any code. |
-| OxyPlot | MIT | Replace it with Qt Charts or QCustomPlot. |
+| OxyPlot | MIT | Replace it with Qt Charts. |
 | Newtonsoft.Json | MIT | Replace it with a C++ JSON library. |
 | AeroWizard | MIT | Replace it with `QWizard`. |
 | DeviceId | MIT | Not needed. |
@@ -83,8 +107,9 @@ Rules:
    zlib, Apache-2.0, LGPL, GPL-2.0-or-later, GPL-3.0, or public domain). Record
    each one in `THIRD_PARTY.md` with its licence.
 4. Data is not code, but its terms still apply:
-   - SRTM, GLOBE and ASTER GDEM are public US Government / NASA data. ASTER
-     needs its attribution text, as upstream `ElevationCopyrightDlg` shows.
+   - GLOBE is public US Government data. Copernicus DEM needs its verbatim
+     notices (`docs/data-sources.md` §2). SRTM and ASTER, if ever used, need
+     their NASA citations.
    - Map tiles follow the provider's tile usage policy (OSM, OpenTopoMap,
      Thunderforest with an API key). Always draw the attribution on the map.
    - Plane feeds (OpenSky, ADSB.one, adsb.lol, airplanes.live, VRS, and others)
@@ -99,10 +124,10 @@ The stack is decided. Do not switch it without the maintainer's agreement.
 
 - **Language:** C++20 (GCC ≥ 13 or Clang ≥ 17).
 - **Build:** CMake ≥ 3.24 with Ninja. Use `FetchContent` only for small
-  header-only libraries. Prefer the system packages that Fedora, Debian/Ubuntu
-  and Arch provide.
+  header-only libraries. Prefer the system packages that Fedora and Debian
+  provide.
 - **GUI:** Qt 6 (≥ 6.5). Use Widgets for the main application, `QWizard` for
-  first run, Qt Charts or QCustomPlot for the elevation and propagation plots,
+  first run, Qt Charts for the elevation and propagation plots,
   and our own `QWidget`/`QPainter` slippy map. Do not depend on QtWebEngine.
 - **Networking:** QtNetwork. Use `QNetworkAccessManager` for HTTP(S) and
   `QUdpSocket`.
@@ -114,7 +139,7 @@ The stack is decided. Do not switch it without the maintainer's agreement.
   mode and one connection per thread.
 - **JSON:** QJsonDocument, or nlohmann/json (MIT) where performance matters.
 - **Compression:** zlib and libzip. Use **zstd** for binCraft `.zst` feeds.
-- **Tests:** Catch2 v3 or QtTest. Use **golden-value tests against upstream
+- **Tests:** Catch2 v3. Use **golden-value tests against upstream
   results** (see §6).
 - **Packaging:** install with CMake; ship a Flatpak manifest, an RPM spec and a
   `.deb` via CPack, plus `.desktop` and AppStream metainfo files.
@@ -399,8 +424,10 @@ explicit user opt-in**.
   for review.
 - **Golden tests:** for maths, locator, propagation path, horizon and
   nearest-plane scoring, capture reference values from upstream AirScout
-  (run on Windows, or under Mono **by a human, outside this repo**). Store
-  them in `tests/data/*.json` and check them to ±1e-6 relative, or ±1 m for
+  (run under Mono **by the human, on demand, outside this repo**). When a
+  task needs upstream output, stop and ask the human to run AirScout and
+  capture it; never install or run Mono yourself. Store
+  them in `tests/data/golden/*.json` and check them to ±1e-6 relative, or ±1 m for
   heights.
 - Test the UDP protocol with byte-exact frames, including the checksum.
   `WinTestSimulator` behaviour becomes a test fixture.
@@ -436,6 +463,14 @@ explicit user opt-in**.
   completed.** Delete the line, don't tick it. If an item is only partly done,
   rewrite it to describe what is left.
 
+- Read the policy docs before touching their area:
+  - `docs/data-sources.md`: elevation, aircraft and airport data, and the
+    upstream server;
+  - `docs/plane-feeds.md`, `docs/map-providers.md`, `docs/privacy.md`;
+  - `docs/toolchain.md`;
+  - `THIRD_PARTY.md`.
+
+  A doc marked "pending maintainer approval" is a proposal, not a rule.
 - Before porting a class, read the upstream file **and** its call sites in
   `MapDlg.cs`/`OptionsDlg.cs`. Much of the business logic sits inside the UI
   code.

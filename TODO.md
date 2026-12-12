@@ -31,63 +31,43 @@ These must be resolved before, or alongside, Stage 1. Several need a human.
 - [ ] **(human)** Configure the GitHub repository:
   - branch protection on `master`: require PRs and passing Actions checks,
     and forbid force-push;
-  - enable Dependabot for GitHub Actions versions.
-- [ ] **(human)** Decide the copyright line for new source files, for
-      example `Copyright (C) 2026 The JetSked contributors`. Also decide
-      whether contributions need a DCO sign-off. Stage 1 SPDX headers depend
-      on this.
-- [ ] **(human)** Decide the application ID (reverse-DNS, for example
-      `io.github.<owner>.JetSked`) and the package name (`jetsked`). The
-      `.desktop` file, the AppStream metainfo, Flatpak and the D-Bus name all
-      need it.
-- [ ] Decide the versioning scheme, for example SemVer starting at `0.1.0`,
-      with tags `vX.Y.Z`. The Stage 1 version header needs it.
-- [ ] Add `COPYING` with the verbatim GPL-3.0 text.
-- [ ] Add `NOTICE` with the content §1 of `AGENTS.md` requires:
-  - credit AirScout © DL2ALF as the original work;
-  - state that JetSked is a modified, rewritten version (GPL §5a);
-  - give the date the rewrite started.
-- [ ] Audit the licence of every file in `AirScout/AirScout/wwwroot/`:
-  - DL2ALF's own `airscout.*.js` and `scoutbase.*.js` say GPL-3 "or later";
-  - every file in `dist/` and every third-party JS/CSS library needs its own
-    check.
-
-  Record the results in `THIRD_PARTY.md` before any of it is shipped.
-- [ ] Decide on icons and artwork. Upstream `Main.ico`, `plane.png`,
-      `airport.png` and `Icons/` have no explicit licence. Either confirm they
-      are covered by the GPL, or draw new JetSked artwork.
+  - enable Dependabot for GitHub Actions versions;
+  - enforce DCO sign-off, through the DCO GitHub App or a required check.
 
 ### Upstream services and data
 
-- [ ] **(human)** Ask DL2ALF or the airscout.eu operators whether JetSked may download
-      from the update server (`http://www.airscout.eu/downloads/...`: elevation
-      tiles, station data, aircraft data). If not, plan our own data pipeline
-      using `tools/`.
-- [ ] Check the current status of every upstream download URL. Note which are
-      dead (for example `dds.cr.usgs.gov`) and which need HTTPS.
-- [ ] Choose the elevation data sources, in case the airscout.eu server is
-      unavailable or not allowed. Check each one's licence, attribution and
-      redistribution terms, and whether it needs an account:
-  - SRTMGL1/SRTMGL3 via NASA Earthdata (login required);
-  - ASTER GDEM v3 (Earthdata);
-  - GLOBE (NOAA);
-  - Copernicus DEM GLO-30/GLO-90 (its own licence).
-- [ ] Choose the aircraft and airport reference data sources (ICAO hex →
-      registration and type; type → category; airlines; airports). Check each
-      licence, for example OurAirports (public domain) and the OpenSky aircraft
-      database terms.
-- [ ] Privacy review of the station database. It pairs callsigns with
-      locations, which is personal data under the GDPR. Cover where the data
-      comes from, whether JetSked may redistribute or cache it, and how the
-      opt-in location/QRV upload must look (§4.6 of `AGENTS.md`).
-- [ ] Review the terms of use of every plane feed (OpenSky, ADSB.one, adsb.lol,
-      airplanes.live, ADSBSupport, the binCraft endpoints, the AirScout server).
-      Note which need API keys or accounts and which forbid redistribution.
-- [ ] Review the usage policies of the OSM, OpenTopoMap and Thunderforest tile
-      servers, covering User-Agent, rate limits and attribution. Decide the
-      default map provider.
+- [ ] **(human)** Ask DL2ALF or the airscout.eu operators about the update
+      server. Facts for the conversation are in `docs/data-sources.md` §1 and
+      §4:
+  - the elevation tile zips download over plain HTTP without registration;
+  - the station-data zips are password-protected behind the
+    `register.php`/`getkey.php` handshake;
+  - the site has no HTTPS.
 
-### Reference data for golden tests (needs a human with Windows or Mono)
+  Ask whether JetSked may download the tiles and station data, and whether
+  an HTTPS endpoint could be offered.
+- [ ] **(human)** Choose where JetSked hosts its preprocessed elevation tiles
+      (GLOBE, Copernicus GLO-90/GLO-30), for example GitHub Releases or an
+      object-storage bucket. It needs HTTPS, enough storage for the GLO-30
+      tile set, and room for the Copernicus notices. Milestone 2
+      (elevation) depends on it.
+
+- [ ] Hand-make test fixtures in `tests/data/feeds/` for the remaining feed
+      formats:
+  - readsb, dump1090 and tar1090 `aircraft.json`;
+  - VRS `AircraftList.json`;
+  - Beast binary and AVR raw frames;
+  - the upstream AirScoutServer `planes.json`;
+  - an OpenSky `states/all` mock.
+
+  Build each from the format docs listed in `docs/plane-feeds.md`. Never use
+  recorded OpenSky, ADSBOne or airplanes.live data. An adsb.lol fixture is
+  already recorded.
+
+### Reference data for golden tests (human runs AirScout under Mono, on demand)
+
+Ask the human when one of these is needed; give the exact inputs to run and
+the output format wanted. Agents never install or run Mono.
 
 - [ ] Run upstream AirScout and capture golden values into
       `tests/data/golden/`:
@@ -103,29 +83,22 @@ These must be resolved before, or alongside, Stage 1. Several need a human.
   - [ ] `GetNearestPlanes` output for a recorded plane snapshot.
 - [ ] Obtain sample upstream SQLite databases: a small elevation `.db3` for a
       few squares, plus stations, aircraft and propagation databases. Record
-      where each came from and its licence.
+      where each came from and its licence. The stations sample must follow
+      the outcome of the station-database privacy review: use fake callsigns
+      or anonymise it.
 - [ ] Record byte-exact Win-Test/AirScout UDP frames for every message type,
       both requests and replies, using upstream or `WinTestSimulator`.
-- [ ] Record one sample response from every plane feed into
-      `tests/data/feeds/`. Strip personal data and keys.
 - [ ] Collect sample upstream settings files, Windows `user.config` (XML) and
       Mono JSON, for the one-time settings import. Strip callsigns and keys.
-- [ ] **(human)** Get test credentials for feeds that need them (OpenSky
-      client ID and secret) and a Thunderforest API key. Store them as GitHub
-      Actions secrets only if a CI job really needs them; unit tests must not.
 - [ ] Capture sample responses from every web-server JSON endpoint
       (`/planes.json`, `/nearestplanes.json` and the rest) for API
       compatibility tests.
 
 ### Toolchain
 
-- [ ] Confirm the minimum supported distributions (for example Fedora 41+,
-      Debian 13, Ubuntu 24.04, Arch). Check that each ships Qt ≥ 6.5 with
-      QtHttpServer, hamlib ≥ 4.5, libzip, zstd and SQLite. If a distribution
-      lacks QtHttpServer, use the cpp-httplib fallback.
-- [ ] Decide between Catch2 v3 and QtTest. `AGENTS.md` allows either; pick one.
-- [ ] Decide between Qt Charts (GPL-3 under the Qt open-source licence) and
-      QCustomPlot (GPL-3) for the plots.
+- [ ] **(human)** Decide between C++20 with `tl::expected`, and C++23 with
+      `std::expected`. Both distributions support C++23 (GCC 14 / Clang 19
+      and up); see `docs/toolchain.md`.
 
 ---
 
@@ -142,16 +115,17 @@ with no features yet.
 - [ ] `CMakePresets.json` with `debug`, `release`, `relwithdebinfo` and `asan`
       (address + undefined sanitizers) presets, using the Ninja generator.
 - [ ] Dependency discovery:
-  - Qt6 components: Core, Network, Sql, Widgets, SerialPort, HttpServer, and
-    the chosen charts library;
+  - Qt6 components: Core, Network, Sql, Widgets, SerialPort, HttpServer and
+    Charts;
   - hamlib, libzip and zstd via `pkg-config`;
   - SQLite3;
-  - the test framework.
+  - Catch2 v3 (`catch-devel` on Fedora; `catch2-devel` is v2).
 
   Print a clear error naming the distro package for anything missing.
 - [ ] `cmake/` helpers: a `jetsked_add_library()` function that applies the
       common flags, include directories and the logging category.
-- [ ] Generate a version header from git describe and the project version.
+- [ ] Generate a version header from `git describe` and the project version
+      (SemVer, starting at `0.1.0`).
 
 ### Source tree skeleton
 
@@ -192,7 +166,8 @@ with no features yet.
 
 ### Tests
 
-- [ ] `tests/CMakeLists.txt` with the chosen framework wired into `ctest`.
+- [ ] `tests/CMakeLists.txt` with Catch2 v3 wired into `ctest`
+      (`catch_discover_tests`).
 - [ ] A sample unit test per library target, so every target is built and
       linked under test.
 - [ ] A golden-test loader that reads `tests/data/golden/*.json` and compares
@@ -206,15 +181,16 @@ with no features yet.
 - [ ] `.editorconfig`.
 - [ ] A script, `scripts/check-spdx.sh`, that fails if any file under
       `src/`, `tests/` or `tools/` lacks `SPDX-License-Identifier:
-      GPL-3.0-only`.
+      GPL-3.0-only` or the line `Copyright (C) 2026 The JetSked contributors`.
 - [ ] A `.gitignore` covering `build/`, `*.db3`, downloaded zips, tile caches,
       IDE files and `CMakeUserPresets.json`.
 
 ### CI (GitHub Actions)
 
 - [ ] `.github/workflows/ci.yml`: build and test on `push` and
-      `pull_request`. Use a matrix of Fedora, Debian/Ubuntu and Arch
-      containers × GCC and Clang. Check out **without** submodules; the
+      `pull_request`. Use a matrix of Fedora 44 and Debian 13
+      containers × GCC and Clang. The `ubuntu-latest` runner only hosts the
+      containers; Ubuntu itself is not a target. Check out **without** submodules; the
       upstream reference is never built.
 - [ ] Add an `asan` job to `ci.yml` that runs the `asan` preset.
 - [ ] `.github/workflows/lint.yml`: clang-format (diff check), clang-tidy and
@@ -223,22 +199,37 @@ with no features yet.
       in a comment, and set `permissions: contents: read` by default.
 - [ ] Cache ccache and dependency downloads between workflow runs.
 - [ ] `.github/` housekeeping: issue templates (bug, feature), a PR template
-      with a checklist (tests, SPDX header, `TODO.md` updated), and
+      with a checklist (tests, SPDX and copyright header, DCO sign-off,
+      `TODO.md` updated), and
       `CODEOWNERS`.
 
 ### Documentation and packaging stubs
 
 - [ ] `README.md`: what JetSked is, its relation to AirScout, its licence,
       build instructions and dependency package names per distribution.
-- [ ] `THIRD_PARTY.md`: a table of every dependency with its licence and
-      version.
 - [ ] `docs/upstream-deviations.md`: start with the `GetNearestPlanes`
       "far" branch Squint null bug (§4.3 of `AGENTS.md`).
 - [ ] Packaging stubs under `packaging/`:
   - a `.desktop` file;
-  - AppStream metainfo with the GPL-3.0-only `project_license`;
-  - a placeholder icon;
+  - AppStream metainfo with ID `io.github.kareiva.JetSked` and the
+    GPL-3.0-only `project_license`;
+  - a placeholder icon: new artwork or a freely licensed icon, never an
+    upstream one;
   - a Flatpak manifest skeleton, an RPM spec skeleton, and CPack `.deb`
     settings.
 - [ ] A CMake `install()` rules skeleton covering the binaries, the
       `.desktop` file, the metainfo file, icons, and `share/jetsked/`.
+
+---
+
+## Backlog (optional)
+
+Optional work that blocks nothing. Pick an item up only when asked.
+
+- [ ] Research public amateur-radio station databases (callsign → locator or
+      position) as an optional station-data source. Check each one's licence,
+      API terms and redistribution rights against the rules in
+      `docs/privacy.md`, and write the findings into `docs/data-sources.md`.
+- [ ] Optional ASTER GDEM v3 elevation model (ASTER3/ASTER1 slots), served
+      from our own preprocessed mirror. Needs a maintainer Earthdata account
+      to fetch the source tiles.

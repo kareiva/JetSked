@@ -1,0 +1,41 @@
+JetSked
+Copyright (C) 2026 The JetSked contributors
+
+JetSked is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, version 3 of the License only (SPDX: GPL-3.0-only). It is
+distributed WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the file COPYING for
+the full licence text.
+
+-------------------------------------------------------------------------------
+Original work
+-------------------------------------------------------------------------------
+
+JetSked is based on AirScout - Aircraft Scatter Prediction
+Copyright (C) DL2ALF
+https://www.airscout.eu/
+https://github.com/dl2alf/AirScout
+Licensed under the GNU General Public License, version 3.
+
+-------------------------------------------------------------------------------
+Statement of modification (GPL-3.0 section 5a)
+-------------------------------------------------------------------------------
+
+JetSked is a modified version of AirScout. It is a complete rewrite in C++/Qt
+for Linux; no AirScout binaries, .NET/Mono runtime or WinForms code are used.
+Algorithms, data formats and network protocols were ported from the AirScout
+source code (upstream version V1.4.5.1, commit fbadef0).
+
+The rewrite started on 2026-12-12. Changes relative to AirScout are recorded
+in the project's git history, and deliberate behavioural differences are
+listed in docs/upstream-deviations.md.
+
+JetSked is not affiliated with or endorsed by DL2ALF. Please report problems
+in JetSked to the JetSked project, not to the AirScout author.
+
+-------------------------------------------------------------------------------
+Third-party components
+-------------------------------------------------------------------------------
+
+See THIRD_PARTY.md for third-party libraries, data sources and their licences.
