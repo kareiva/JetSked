@@ -90,10 +90,6 @@ the output format wanted. Agents never install or run Mono.
 Written on 2026-12-12: build system, presets, module skeleton, core
 infrastructure, tests, lint configs, CI and packaging stubs. What is left:
 
-- [ ] Run `clang-format` and `clang-tidy` over the tree once
-      `clang-tools-extra` is installed (`sudo dnf install clang-tools-extra`),
-      and fix or tune what they report. The build itself is clean: GCC 16 and
-      Clang 23 with `-Werror`, plus ASan/UBSan, all 24 tests pass.
 - [ ] Check that the first GitHub Actions run of `ci.yml` and `lint.yml`
       passes on Fedora 44 and Debian 13 (the Debian package names come from
       `docs/toolchain.md` and are untested).

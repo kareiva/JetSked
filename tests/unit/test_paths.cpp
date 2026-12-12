@@ -39,8 +39,11 @@ private:
 
 TEST_CASE("XDG variables decide the directories", "[core][paths]")
 {
-    EnvGuard home("JETSKED_HOME"), cfg("XDG_CONFIG_HOME"), data("XDG_DATA_HOME"), cache("XDG_CACHE_HOME"),
-        state("XDG_STATE_HOME");
+    const EnvGuard home("JETSKED_HOME");
+    const EnvGuard cfg("XDG_CONFIG_HOME");
+    const EnvGuard data("XDG_DATA_HOME");
+    const EnvGuard cache("XDG_CACHE_HOME");
+    const EnvGuard state("XDG_STATE_HOME");
     qunsetenv("JETSKED_HOME");
     qputenv("XDG_CONFIG_HOME", "/x/config");
     qputenv("XDG_DATA_HOME", "/x/data");
