@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 The JetSked contributors
+#
+# Tests inherit the root config, minus checks that misfire on test code:
+#  bugprone-unchecked-optional-access: cannot see that Catch2's REQUIRE checked the optional.
+#  modernize-use-designated-initializers: {lat, lon} literals are clearer in test tables.
+---
+InheritParentConfig: true
+Checks: >
+  -bugprone-unchecked-optional-access,
+  -modernize-use-designated-initializers

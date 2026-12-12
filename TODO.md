@@ -93,46 +93,20 @@ infrastructure, tests, lint configs, CI and packaging stubs. What is left:
 - [ ] Check that the first GitHub Actions run of `ci.yml` and `lint.yml`
       passes on Fedora 44 and Debian 13 (the Debian package names come from
       `docs/toolchain.md` and are untested).
-- [ ] Flatpak: add hamlib, libzip and qtkeychain modules with pinned sha256
-      sources to `packaging/flatpak/io.github.kareiva.JetSked.yml`, and build it.
 
 ---
 
 ## Stage 2 — Core (Milestone 1)
 
-Goal: geodesy, Maidenhead, propagation maths, bands, callsigns and the plane
-value types in `src/core`, with golden tests.
-Exit: `ctest -R core` passes with goldens; `jetsked-cli loc JO50vs` and
-`jetsked-cli qrb JO50 JN59` print position, distance and bearing.
-Every item can start now against hand-derived values; golden tests replace
-those checks when the human's captures (G1–G3) arrive.
+Ported on 2026-12-12 with hand-derived tests (`src/core`: geo, maidenhead,
+propagation_math, band, band_settings, callsign, plane; `jetsked-cli loc` and
+`qrb`). Deviations D11–D14 are recorded. What is left:
 
-- [ ] `core/latlon.h`: `GeoPoint`/`GeoRect`, port of `ScoutBase.Core/LatLon.cs`
-      (`Distance`, `Bearing`, `MidPoint`, `DestinationPoint`, R = 6371 km).
-      Test: `tests/unit/test_latlon.cpp`.
-- [ ] `IntersectionPoint` returning `std::optional<GeoPoint>`
-      (`LatLon.cs:IntersectionPoint`), keeping the NaN guard and null cases.
-      Test identical points, parallel tracks and the antimeridian.
-- [ ] `core/maidenhead.h`: port of `MaidenheadLocator.cs` and
-      `GeographicalPoint.cs`: `Check`, `LocFromLatLon` (precision 4/6/8/10,
-      lowercase, autolength), `LatLonFromLoc` for all nine
-      `PositionInRectangle` values, `BoundsFromLoc`, `GetSubGrids`. Test:
-      `test_maidenhead.cpp` with a round-trip property test.
-- [ ] `core/propagation_math.h`: port of all nine `ScoutBase.Core/Propagation.cs`
-      functions with unit-suffixed parameters (`F1Radius` takes GHz). Test:
-      `test_propagation_math.cpp`.
-- [ ] `core/band.h` (`Band.cs`: enum, `ToHz/ToMHz/ToGHz`, parse/format) and
-      `core/band_settings.h` (per-band K-factor, F1 clearance, max distance,
-      squint and elevation defaults from `AirScout.Core/BandSettings.cs` and
-      `Settings.settings`).
-- [ ] `core/callsign.h`: `Check`, `Cut`, `Prefix` (`Callsign.cs`), merging the
-      non-duplicate parts of `WCCheck.cs`.
-- [ ] `core/plane_info.h` and `plane_category.h`: SI-unit `PlaneInfo` with
-      optional fields, and category strings (`AirScout.Core/PlaneInfo.cs`,
-      `PlaneCategory.cs`).
 - [ ] **(human)** Capture golden sets G1–G3 (inputs in
-      `docs/golden-requests.md`); then add `tests/data/golden/core_*.json` and their tests.
-- [ ] `jetsked-cli loc` and `qrb` subcommands, C-locale output.
+      `docs/golden-requests.md`); then add `tests/data/golden/core_*.json` and
+      golden tests for `geo`, `maidenhead` and `propagation_math`. Where a
+      deviation (D12, D13) changes an upstream result, check the upstream value
+      through a test-only switch, as `AGENTS.md` §6 requires.
 
 ## Stage 3 — Elevation (Milestone 2)
 
@@ -325,6 +299,8 @@ Independent items:
 - [ ] Finish the Flatpak, RPM and `.deb` packaging, AppStream screenshots, and
       a per-feature network disclosure in the README. These packages are also
       how bundled reference data (aircraft, airports) gets updated (D8).
+- [ ] Flatpak: add hamlib, libzip and qtkeychain modules with pinned sha256
+      sources to `packaging/flatpak/io.github.kareiva.JetSked.yml`, and build it.
 - [ ] **(human)** Choose where packages are published: a Fedora COPR, a Debian
       repository and/or Flathub.
 

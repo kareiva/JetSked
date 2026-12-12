@@ -12,6 +12,8 @@
 
 #include <cstdio>
 
+#include "commands.h"
+
 int main(int argc, char *argv[])
 {
     const QCoreApplication app(argc, argv);
@@ -27,7 +29,11 @@ int main(int argc, char *argv[])
         QStringLiteral("paths"), QStringLiteral("Print the config, data, cache and state directories."));
     parser.addOption(pathsOption);
     parser.addPositionalArgument(QStringLiteral("command"),
-                                 QStringLiteral("One of: path, horizon, server (not implemented yet)."));
+                                 QStringLiteral("loc, qrb; later: path, horizon, server."));
+    parser.addPositionalArgument(QStringLiteral("args"), QStringLiteral("Arguments of the command."),
+                                 QStringLiteral("[args...]"));
+    // Negative coordinates ("loc -33.9 151.2") must not be taken for options.
+    parser.setOptionsAfterPositionalArgumentsMode(QCommandLineParser::ParseAsPositionalArguments);
     parser.process(app);
 
     if (auto r = jetsked::log::install(); !r) {
@@ -47,7 +53,13 @@ int main(int argc, char *argv[])
 
     if (!parser.positionalArguments().isEmpty()) {
         const QString command = parser.positionalArguments().first();
-        // Subcommands arrive with their milestones (TODO.md).
+        const QStringList args = parser.positionalArguments().mid(1);
+        QTextStream err(stderr);
+        if (command == u"loc")
+            return jetsked::cli::runLoc(args, out, err);
+        if (command == u"qrb")
+            return jetsked::cli::runQrb(args, out, err);
+        // Further subcommands arrive with their milestones (TODO.md).
         if (command == u"path" || command == u"horizon" || command == u"server") {
             QTextStream(stderr) << "jetsked-cli: '" << command << "' is not implemented yet\n";
             return 3;

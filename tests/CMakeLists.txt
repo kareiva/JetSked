@@ -13,11 +13,17 @@ target_link_libraries(jetsked_testsupport
     PRIVATE jetsked_compile_options)
 
 add_executable(jetsked_tests
+    unit/test_band.cpp
+    unit/test_band_settings_plane.cpp
+    unit/test_callsign.cpp
     unit/test_database.cpp
+    unit/test_geo.cpp
     unit/test_golden.cpp
     unit/test_log.cpp
+    unit/test_maidenhead.cpp
     unit/test_modules.cpp
     unit/test_paths.cpp
+    unit/test_propagation_math.cpp
     unit/test_settings.cpp
     unit/test_units.cpp
     unit/test_worker.cpp
@@ -30,9 +36,34 @@ target_link_libraries(jetsked_tests PRIVATE
     Catch2::Catch2
     jetsked_compile_options)
 
+# Catch2 < 3.16 expands __COUNTER__ in our TEST_CASEs; Clang >= 22 flags it under -Wpedantic.
+include(CheckCXXCompilerFlag)
+# Probe the positive form: GCC silently accepts any unknown -Wno-*.
+check_cxx_compiler_flag(-Wc2y-extensions JETSKED_HAVE_WC2Y_EXTENSIONS)
+add_library(jetsked_test_options INTERFACE)
+if(JETSKED_HAVE_WC2Y_EXTENSIONS)
+    target_compile_options(jetsked_test_options INTERFACE -Wno-c2y-extensions)
+endif()
+# Linked after jetsked_compile_options so the -Wno comes after -Wpedantic (Clang is order-sensitive).
+target_link_libraries(jetsked_testsupport PRIVATE jetsked_test_options)
+target_link_libraries(jetsked_tests PRIVATE jetsked_test_options)
+
 catch_discover_tests(jetsked_tests
     PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The CLI must start and print its version.
 add_test(NAME cli.version COMMAND jetsked-cli --version)
 set_tests_properties(cli.version PROPERTIES PASS_REGULAR_EXPRESSION "jetsked-cli ${PROJECT_VERSION}")
+
+# CLI subcommands: output format and C-locale numbers.
+add_test(NAME cli.loc.locator COMMAND jetsked-cli loc jo50VS)
+set_tests_properties(cli.loc.locator PROPERTIES PASS_REGULAR_EXPRESSION
+    "locator:  JO50vs\ncentre:   50\\.770833 11\\.791667\nbounds:   50\\.750000 11\\.750000 50\\.791667 11\\.833333")
+add_test(NAME cli.loc.position COMMAND jetsked-cli loc 54.6872 25.2797 4)
+set_tests_properties(cli.loc.position PROPERTIES PASS_REGULAR_EXPRESSION "locator:  KO24pq[0-9][0-9]\n")
+add_test(NAME cli.loc.negative COMMAND jetsked-cli loc -33.8688 151.2093)
+set_tests_properties(cli.loc.negative PROPERTIES PASS_REGULAR_EXPRESSION "locator:  QF56od\n")
+add_test(NAME cli.qrb COMMAND jetsked-cli qrb 54.6872,25.2797 52.52,13.405)
+set_tests_properties(cli.qrb PROPERTIES PASS_REGULAR_EXPRESSION "distance: 818\\.5 km\nbearing:  257\\.7 deg")
+add_test(NAME cli.loc.invalid COMMAND jetsked-cli loc SS00)
+set_tests_properties(cli.loc.invalid PROPERTIES WILL_FAIL TRUE)

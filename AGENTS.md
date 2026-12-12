@@ -243,7 +243,8 @@ HamLibSharp, NDDE, OrbitTools, OxyPlot, SerializableGenerics, SQLiteDatabase
 
 **Geometry:** `ScoutBase.Core/Propagation.cs`. Distances are in km, heights in
 m, angles in rad, and `radius` is the effective earth radius in km
-(`6371 × k_factor`). Typical k-factor values are 1.33 or 4/3.
+(`6371 × k_factor`). Upstream's per-band defaults (since V1.3.0.4) are k = 1.6, 1.6, 1.5
+and 1.4 for 50, 70, 144 and 432 MHz, and 1.33 above (`core/band_settings.h`).
 
 - `EpsilonFromHeights(h, dist, H, R)`: the elevation angle from an observer at
   height h to an object at height H, dist km away.
