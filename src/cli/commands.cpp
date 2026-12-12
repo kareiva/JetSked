@@ -33,6 +33,20 @@ std::optional<double> parseNumber(const QString &s)
     return ok ? std::optional(v) : std::nullopt;
 }
 
+int printPosition(const GeoPoint &p, int pairs, QTextStream &out, QTextStream &err)
+{
+    const auto loc = mh::fromLatLon(p, true, pairs);
+    if (!loc) {
+        err << "jetsked-cli loc: position out of range\n";
+        return kExitUsage;
+    }
+    out << "locator:  " << QString::fromStdString(*loc) << '\n'
+        << "position: " << deg(p.lat_deg) << ' ' << deg(p.lon_deg) << '\n';
+    return kExitOk;
+}
+
+} // namespace
+
 // "JO50vs" or "54.6872,25.2797".
 std::optional<GeoPoint> parsePoint(const QString &text)
 {
@@ -50,20 +64,6 @@ std::optional<GeoPoint> parsePoint(const QString &text)
         return std::nullopt;
     return mh::toLatLon(loc);
 }
-
-int printPosition(const GeoPoint &p, int pairs, QTextStream &out, QTextStream &err)
-{
-    const auto loc = mh::fromLatLon(p, true, pairs);
-    if (!loc) {
-        err << "jetsked-cli loc: position out of range\n";
-        return kExitUsage;
-    }
-    out << "locator:  " << QString::fromStdString(*loc) << '\n'
-        << "position: " << deg(p.lat_deg) << ' ' << deg(p.lon_deg) << '\n';
-    return kExitOk;
-}
-
-} // namespace
 
 int runLoc(const QStringList &args, QTextStream &out, QTextStream &err)
 {

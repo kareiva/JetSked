@@ -26,17 +26,14 @@ milestone it blocks.
 
 ### Data
 
-- [ ] **(human, in progress since 2026-12-12)** Elevation tiles with
-      `tools/elevation/build_tiles.py`. glo90 is built (26,475 tiles,
-      11.5 GB); its `index.json` and manifest are live at
-      `https://qrz.lt/ly2en/elevation/v1/` (2026-12-13) and the tiles are
-      uploading. Still to do:
-  - finish the glo90 tile upload; then a tile URL such as
-    `…/v1/glo90/N54/N54E025.jskt` must return the file (today it redirects);
-  - run glo30 (estimated 15–20 h, bandwidth-bound) and globe (NOAA is slow,
-    ~5 h), and upload them, tiles first, manifests and `index.json` last.
+- [ ] **(human)** Build and upload the remaining elevation models with
+      `tools/elevation/build_tiles.py`: glo30 (estimated 15–20 h,
+      bandwidth-bound, ~100–150 GB) and globe (NOAA is slow, ~5 h, < 1 GB).
+      Upload the tiles first and the model's `manifest.json`, then the
+      regenerated `index.json` and `NOTICE.txt`, last. glo90 is complete and
+      live at `https://qrz.lt/ly2en/elevation/v1/` (2026-12-13).
 
-  **Blocks:** Milestone 2 (elevation).
+  **Blocks:** the glo30 and globe models only; glo90 works now.
 
 - [ ] Hand-make test fixtures in `tests/data/feeds/` for the remaining feed
       formats:
@@ -113,6 +110,7 @@ parsing with diffs; `Downloader` (sha256 and decode check before an atomic
 replace, same-origin redirects only, `JetSked/<version>` User-Agent, tested
 against a local mock server); `jetsked-cli elevation fetch|at`; the default
 mirror `https://qrz.lt/ly2en/elevation/v1/` and model glo90 in `Settings`.
+Checked against the live mirror on 2026-12-13 (`fetch` and `at` for N54E025).
 What is left:
 
 - [ ] `ElevationPath`: port `ElevationDatabase.cs:ElevationPathCreateFromLatLon`
@@ -120,8 +118,6 @@ What is left:
 - [ ] `LocalObstruction` (`LocalObstruction.cs`), guarded against distance 0,
       NaN and bearing 360.
 - [ ] Ship the GLOBE/Copernicus notice text under `share/jetsked/`.
-- [ ] **(human)** Once the mirror is up, fetch one square with
-      `jetsked-cli elevation fetch` and confirm it matches `--verify`.
 
 ## Stage 4 — Propagation (Milestone 3)
 

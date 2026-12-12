@@ -1,0 +1,43 @@
+Elevation data notices
+======================
+
+JetSked downloads terrain elevation tiles from its own mirror
+(https://qrz.lt/ly2en/elevation/v1/). The tiles are converted from the
+data sets below by tools/elevation/build_tiles.py. They are resampled to
+16-bit integer metres and re-encoded in the JetSked .jskt format.
+
+globe (NOAA GLOBE, 30 arc-second)
+---------------------------------
+
+GLOBE Task Team and others (Hastings, D.A., Dunbar, P.K., et al.), 1999.
+The Global Land One-kilometer Base Elevation (GLOBE) Digital Elevation
+Model, Version 1.0. NOAA National Geophysical Data Center, Boulder,
+Colorado. US Government data. Ocean (-500) is stored as 0.
+
+glo90 (Copernicus GLO-90, 3 arc-second)
+---------------------------------------
+
+produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus
+Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European
+Union and ESA; all rights reserved
+
+The organisations in charge of the Copernicus programme by law or by
+delegation do not incur any liability for any use of the Copernicus
+WorldDEM-90
+
+glo30 (Copernicus GLO-30 Public, 1 arc-second)
+----------------------------------------------
+
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus
+Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European
+Union and ESA; all rights reserved
+
+The organisations in charge of the Copernicus programme by law or by
+delegation do not incur any liability for any use of the Copernicus
+WorldDEM-30
+
+Where a GLO-30 tile is withheld, JetSked uses the GLO-90 tile instead.
+
+Copernicus DEM was accessed from https://registry.opendata.aws/copernicus-dem.
+The JetSked tiles are not endorsed by the Copernicus programme. Recipients
+are bound by the same Copernicus DEM licence terms.

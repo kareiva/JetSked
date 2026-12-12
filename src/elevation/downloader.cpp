@@ -241,11 +241,12 @@ Result<FetchReport> Downloader::fetch(Model model, const geo::GeoRect &box, cons
     }
     if (progress)
         progress(done, keys.size());
-    qCInfo(jetsked_elevation).noquote() << QStringLiteral("%1: %2 tiles downloaded, %3 up to date, %4 failed")
-                                               .arg(name)
-                                               .arg(report.downloaded)
-                                               .arg(report.up_to_date)
-                                               .arg(report.failures.size());
+    qCDebug(jetsked_elevation).noquote()
+        << QStringLiteral("%1: %2 tiles downloaded, %3 up to date, %4 failed")
+               .arg(name)
+               .arg(report.downloaded)
+               .arg(report.up_to_date)
+               .arg(report.failures.size());
     return report;
 }
 

@@ -19,6 +19,7 @@ add_executable(jetsked_tests
     unit/test_callsign.cpp
     unit/test_database.cpp
     unit/test_elevation_download.cpp
+    unit/test_elevation_path.cpp
     unit/test_elevation_tile.cpp
     unit/test_geo.cpp
     unit/test_golden.cpp
@@ -87,3 +88,20 @@ add_test(NAME cli.elevation.http.mirror
 set_tests_properties(cli.elevation.http.mirror PROPERTIES
     ENVIRONMENT "JETSKED_HOME=${_cli_home}"
     PASS_REGULAR_EXPRESSION "must be an https URL")
+add_test(NAME cli.elevation.path.nodata COMMAND jetsked-cli elevation path --my KO24pq --dx JO62qm)
+set_tests_properties(cli.elevation.path.nodata PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_cli_home}"
+    PASS_REGULAR_EXPRESSION "no glo90 data yet")
+add_test(NAME cli.elevation.path.usage COMMAND jetsked-cli elevation path --my KO24pq)
+set_tests_properties(cli.elevation.path.usage PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_cli_home}"
+    PASS_REGULAR_EXPRESSION "usage: jetsked-cli elevation path")
+add_test(NAME cli.elevation.path.badpos COMMAND jetsked-cli elevation path --my KO24pq --dx ZZ99)
+set_tests_properties(cli.elevation.path.badpos PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_cli_home}"
+    PASS_REGULAR_EXPRESSION "cannot read position 'ZZ99'")
+add_test(NAME cli.elevation.path.badformat
+    COMMAND jetsked-cli elevation path --my KO24pq --dx JO62qm --format xml)
+set_tests_properties(cli.elevation.path.badformat PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_cli_home}"
+    PASS_REGULAR_EXPRESSION "usage: jetsked-cli elevation path")
