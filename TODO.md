@@ -19,17 +19,24 @@
 
 ---
 
-## Stage 0 — Blockers
+## Prerequisites for later milestones
 
-These must be resolved before, or alongside, Stage 1. Several need a human.
+These items block later milestones in `AGENTS.md` §7, not Stage 1. Each one
+names the milestone it blocks.
 
-### Upstream services and data
+### Data
 
-- [ ] **(human)** Choose where JetSked hosts its preprocessed elevation tiles
-      (GLOBE, Copernicus GLO-90/GLO-30), for example GitHub Releases or an
-      object-storage bucket. It needs HTTPS, enough storage for the GLO-30
-      tile set, and room for the Copernicus notices. Milestone 2
-      (elevation) depends on it.
+- [ ] **(human, in progress since 2026-12-12)** Elevation tiles with
+      `tools/elevation/build_tiles.py` on a workstation. The glo90 run is
+      going at ~3.7 tiles/s, about 2 h for 26,475 tiles. Still to do:
+  - finish glo90, run `--verify`, and note the output size;
+  - run glo30 (estimated 15–20 h, bandwidth-bound) and globe (NOAA is slow,
+    ~5 h);
+  - upload `elevation/v1/` to `https://qrz.lt/ly2en/jetsked/`, tiles first
+    and the manifests and `index.json` last;
+  - check that `https://qrz.lt/ly2en/jetsked/elevation/v1/index.json` loads.
+
+  **Blocks:** Milestone 2 (elevation).
 
 - [ ] Hand-make test fixtures in `tests/data/feeds/` for the remaining feed
       formats:
@@ -41,37 +48,40 @@ These must be resolved before, or alongside, Stage 1. Several need a human.
 
   Build each from the format docs listed in `docs/plane-feeds.md`. Never use
   recorded OpenSky, ADSBOne or airplanes.live data. An adsb.lol fixture is
-  already recorded.
+  already recorded. **Blocks:** Milestone 4 (feed parsers).
 
-### Reference data for golden tests (human runs AirScout under Mono, on demand)
+### Upstream reference data (human runs AirScout under Mono, on demand)
 
 Ask the human when one of these is needed; give the exact inputs to run and
 the output format wanted. Agents never install or run Mono.
 
 - [ ] Run upstream AirScout and capture golden values into
-      `tests/data/golden/`:
+      `tests/data/golden/`. **Blocks:** Milestones 1–4 (the maths first).
   - [ ] `Propagation.*` maths (EpsilonFromHeights, HeightFromEpsilon,
         ThetaFromHeights, DistanceFromEpsilon, F1Radius, VisibilityDistance)
         over a grid of inputs.
   - [ ] Maidenhead ↔ lat/lon for 4, 6, 8 and 10 character locators, all
         `PositionInRectangle` variants.
   - [ ] Great-circle distance, bearing and intersection points (LatLon).
-  - [ ] Elevation path and horizon for 3–5 fixed station pairs per elevation
-        model.
+  - [ ] Elevation path and horizon for 3–5 fixed station pairs. Also export
+        upstream's sampled elevation profile for each pair, so that tests feed
+        identical terrain into our algorithm. Our DEMs differ from upstream's.
   - [ ] Propagation path `min_H` profile for the same pairs and bands.
   - [ ] `GetNearestPlanes` output for a recorded plane snapshot.
-- [ ] Obtain sample upstream SQLite databases: a small elevation `.db3` for a
-      few squares, plus stations, aircraft and propagation databases. Record
-      where each came from and its licence. The stations sample must follow
+- [ ] Obtain sample upstream SQLite databases: stations, aircraft and
+      propagation. Elevation is not needed; JetSked uses its own `.jskt`
+      tiles. Record where each came from and its licence. The stations sample must follow
       the outcome of the station-database privacy review: use fake callsigns
-      or anonymise it.
+      or anonymise it. **Blocks:** Milestones 3–4 (database compatibility).
 - [ ] Record byte-exact Win-Test/AirScout UDP frames for every message type,
       both requests and replies, using upstream or `WinTestSimulator`.
+      **Blocks:** Milestone 5 (net).
 - [ ] Collect sample upstream settings files, Windows `user.config` (XML) and
       Mono JSON, for the one-time settings import. Strip callsigns and keys.
+      **Blocks:** the settings importer (Milestone 6).
 - [ ] Capture sample responses from every web-server JSON endpoint
       (`/planes.json`, `/nearestplanes.json` and the rest) for API
-      compatibility tests.
+      compatibility tests. **Blocks:** Milestone 5 (net).
 
 ---
 
@@ -207,14 +217,3 @@ Optional work that blocks nothing. Pick an item up only when asked.
 - [ ] Optional ASTER GDEM v3 elevation model (ASTER3/ASTER1 slots), served
       from our own preprocessed mirror. Needs a maintainer Earthdata account
       to fetch the source tiles.
-- [ ] **(human, later)** Ask DL2ALF or the airscout.eu operators about the update
-      server. Facts for the conversation are in `docs/data-sources.md` §1 and
-      §4:
-  - the elevation tile zips download over plain HTTP without registration;
-  - the station-data zips are password-protected behind the
-    `register.php`/`getkey.php` handshake;
-  - the site has no HTTPS.
-
-  Ask whether JetSked may download the tiles and station data, and whether
-  an HTTPS endpoint could be offered. This no longer blocks anything:
-  JetSked hosts its own elevation tiles and ships no station database.

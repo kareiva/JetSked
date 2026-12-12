@@ -37,7 +37,7 @@ with AirScout data or protocols. Never use it as a name for anything of ours.
 | C++ standard | C++23 (GCC ≥ 14, Clang ≥ 19). `std::expected`, not `tl::expected`. |
 | Supported distributions | Fedora 44+ and Debian 13 (trixie) only. Ubuntu and Arch are not targets. |
 | External services in tests | OpenSky and Thunderforest are **mocked** in tests. Tests never need real credentials. |
-| Elevation data | GLOBE → GLOBE slot, Copernicus GLO-90 → SRTM3 slot, Copernicus GLO-30 → SRTM1 slot. JetSked **hosts its own preprocessed copies**. ASTER is dropped for now (it may return as optional). See `docs/data-sources.md` §2. |
+| Elevation data | GLOBE → GLOBE slot, Copernicus GLO-90 → SRTM3 slot, Copernicus GLO-30 → SRTM1 slot. JetSked **hosts its own preprocessed copies** in its **own `.jskt` format** (`docs/elevation-format.md`) at `https://qrz.lt/ly2en/jetsked/elevation/v1/`, built on the host by `tools/elevation/build_tiles.py`. No AirScout elevation data or format is used. ASTER is dropped for now (it may return as optional). See `docs/data-sources.md` §2. |
 | Aircraft and airport data | Bundle only public-domain or ODbL data. tar1090-db is an opt-in client-side download. No OpenSky or ADSBx data. See `docs/data-sources.md` §3. |
 | Privacy | The rules in `docs/privacy.md` are binding: no automatic phone-home, no fingerprinting, no DX uploads, no upload feature without HTTPS. No station database ships by default. |
 | Plane feeds | Per `docs/plane-feeds.md`. Feeds may send the HTTP library's User-Agent, set explicitly and never browser-like. |
@@ -155,7 +155,7 @@ The stack is decided. Do not switch it without the maintainer's agreement.
 - Config: `$XDG_CONFIG_HOME/jetsked/jetsked.ini` via `QSettings`. Upstream
   used a 2000-line `Settings.settings` and `user.config` XML; the Mono build
   later switched to JSON. Import both formats **once**, as a migration only.
-- Data and databases: `$XDG_DATA_HOME/jetsked/` holds `elevation/{GLOBE,SRTM3,SRTM1,ASTER3,ASTER1}/`,
+- Data and databases: `$XDG_DATA_HOME/jetsked/` holds `elevation/{globe,glo90,glo30}/` (`.jskt` tiles),
   `stations.db3`, `aircraft.db3`, `positions.db3`, `propagation.db3`,
   `maps.db3`, `signals.db3`.
 - Cache: `$XDG_CACHE_HOME/jetsked/` holds tiles and downloaded zips.
@@ -193,7 +193,7 @@ JetSked/
 │   ├── signals/         ← signal-level DB
 │   ├── app/             ← Qt Widgets UI (main window, dialogs, wizard)
 │   └── cli/             ← headless `jetsked-cli` (path calc, horizon, server mode)
-├── tools/               ← ports of ElevationTileGenerator, HorizonGenerator, MapTileGenerator, CATCheck
+├── tools/               ← elevation/build_tiles.py (host-side Python), ports of HorizonGenerator, MapTileGenerator, CATCheck
 ├── tests/               ← unit and golden tests, fixtures under tests/data/
 └── packaging/           ← flatpak, rpm, deb, desktop, metainfo, icons
 ```
@@ -281,7 +281,8 @@ crossing. **Known upstream bug:** in the "far" branch, Squint uses `imin`
 instead of `i1`, and `imin` can be null. Fix it, document the fix, and keep a
 test.
 
-**Elevation tiles:** `ElevationTileDesignator` is keyed by a **6-character
+**Elevation tiles (upstream; for reference only — JetSked uses its own `.jskt`
+format, see `docs/elevation-format.md`):** `ElevationTileDesignator` is keyed by a **6-character
 Maidenhead locator** (`TileIndex`). It stores Rows×Columns of `short`
 elevations as a BLOB, plus min and max values. Tiles are distributed as one
 zip per 4-character square:
@@ -373,7 +374,9 @@ Keep the upstream SQLite schemas. The `CREATE TABLE` statements are in
 `AircraftDatabase.cs`, `AircraftPositionDatabase.cs`, `StationDatabase.cs`,
 `ElevationDatabase.cs`, `PropagationDatabase.cs`, `MapDatabase.cs` and
 `SignalDatabase.cs`. Users can then **reuse their existing AirScout `.db3`
-files**, which matters most for the large elevation and propagation caches.
+files**, which matters most for the large propagation cache. **Elevation is the
+exception:** it uses JetSked's `.jskt` tiles, not the upstream elevation
+database.
 
 Schema rules:
 
@@ -449,8 +452,8 @@ explicit user opt-in**.
 
 1. **Core:** `src/core` with golden tests (LatLon, Maidenhead, Propagation
    maths).
-2. **Elevation:** read existing AirScout elevation `.db3`, download and
-   unzip `.loc` tiles, ElevationPath, horizon.
+2. **Elevation:** download `.jskt` tiles from the JetSked mirror (verifying
+   each manifest `sha256`), decode them, then ElevationPath and horizon.
 3. **Propagation:** path and horizon, plus `jetsked-cli path --my JO50 --dx JN59 --band 144`.
 4. **Aircraft:** aircraft DB, one local feed (dump1090/readsb), and
    `GetNearestPlanes`.
