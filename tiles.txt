@@ -1,0 +1,8 @@
+# 1) tiles and NOTICE.txt
+lftp -u USER ftps://HOST -e "mirror -R --only-newer --parallel=4 \
+     --exclude-glob manifest.json --exclude-glob index.json \
+     elevation /PATH/TO/ly2en/jetsked/elevation; bye"
+# 2) manifests and index last
+lftp -u USER ftps://HOST -e "mirror -R --only-newer \
+     --include-glob manifest.json --include-glob index.json \
+     elevation /PATH/TO/ly2en/jetsked/elevation; bye"

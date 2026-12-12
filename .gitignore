@@ -1,0 +1,30 @@
+# Build trees
+/build/
+/build-*/
+/out/
+CMakeUserPresets.json
+compile_commands.json
+.cache/
+
+# Generated data: never commit (AGENTS.md §8)
+/jetsked-work/
+/jetsked-out/
+*.jskt
+*.jskt.part
+*.db3
+*.db3-wal
+*.db3-shm
+*.zip
+*.tif
+*.gz
+!/tests/data/**/*.json
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~

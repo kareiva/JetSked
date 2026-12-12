@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Copyright (C) 2026 The JetSked contributors -->
+<component type="desktop-application">
+  <id>io.github.kareiva.JetSked</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>JetSked</name>
+  <summary>Predict aircraft-scatter propagation for amateur radio</summary>
+  <description>
+    <p>
+      JetSked shows which aircraft can reflect a VHF, UHF or microwave signal
+      between two amateur radio stations, and when. It combines live aircraft
+      positions with terrain elevation and propagation geometry.
+    </p>
+    <p>
+      JetSked is a native Linux rewrite of AirScout by DL2ALF.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.kareiva.JetSked.desktop</launchable>
+  <url type="homepage">https://github.com/kareiva/JetSked</url>
+  <url type="bugtracker">https://github.com/kareiva/JetSked/issues</url>
+  <developer id="io.github.kareiva">
+    <name>The JetSked contributors</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>jetsked</binary>
+    <binary>jetsked-cli</binary>
+  </provides>
+  <releases>
+    <release version="0.1.0" date="2026-12-12" type="development">
+      <description><p>Project scaffolding. Not usable yet.</p></description>
+    </release>
+  </releases>
+</component>

@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 The JetSked contributors
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.distro.name }} / ${{ matrix.cc }}${{ matrix.preset == 'asan' && ' / asan' || '' }}
+    runs-on: ubuntu-latest   # host only; the build runs in the distro container
+    container: ${{ matrix.distro.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        distro:
+          - { name: fedora-44, image: "registry.fedoraproject.org/fedora:44", family: fedora }
+          - { name: debian-13, image: "debian:trixie", family: debian }
+        cc: [gcc, clang]
+        preset: [ci]
+        include:
+          - { distro: { name: fedora-44, image: "registry.fedoraproject.org/fedora:44", family: fedora }, cc: clang, preset: asan }
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+    steps:
+      - name: Install dependencies (Fedora)
+        if: matrix.distro.family == 'fedora'
+        run: |
+          dnf -y install git cmake ninja-build gcc-c++ clang ccache pkgconf-pkg-config \
+            qt6-qtbase-devel qt6-qthttpserver-devel qt6-qtcharts-devel qt6-qtserialport-devel \
+            qtkeychain-qt6-devel hamlib-devel libzip-devel libzstd-devel sqlite-devel catch-devel
+      - name: Install dependencies (Debian)
+        if: matrix.distro.family == 'debian'
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends \
+            git ca-certificates cmake ninja-build g++ clang ccache pkg-config \
+            qt6-base-dev qt6-httpserver-dev qt6-charts-dev qt6-serialport-dev qtkeychain-qt6-dev \
+            libhamlib-dev libzip-dev libzstd-dev libsqlite3-dev libqt6sql6-sqlite catch2
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false   # AirScout/ is reference only and never built
+          persist-credentials: false
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.distro.name }}-${{ matrix.cc }}-${{ matrix.preset }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.distro.name }}-${{ matrix.cc }}-${{ matrix.preset }}-
+
+      - name: Configure
+        run: |
+          if [ "${{ matrix.cc }}" = clang ]; then export CXX=clang++; else export CXX=g++; fi
+          cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DJETSKED_WERROR=ON
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}

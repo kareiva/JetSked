@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 The JetSked contributors
+
+# Elevation tiles (.jskt), elevation paths and horizons.
+jetsked_add_library(elevation
+    SOURCES elevation.cpp
+    DEPS JetSked::core PkgConfig::ZSTD Qt6::Network)

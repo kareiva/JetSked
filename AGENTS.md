@@ -156,7 +156,7 @@ The stack is decided. Do not switch it without the maintainer's agreement.
   used a 2000-line `Settings.settings` and `user.config` XML; the Mono build
   later switched to JSON. Import both formats **once**, as a migration only.
 - Data and databases: `$XDG_DATA_HOME/jetsked/` holds `elevation/{globe,glo90,glo30}/` (`.jskt` tiles),
-  `stations.db3`, `aircraft.db3`, `positions.db3`, `propagation.db3`,
+  `stations.db3`, `aircraft.db3`, `positions.db3`, `propagation/<model>.db3`,
   `maps.db3`, `signals.db3`.
 - Cache: `$XDG_CACHE_HOME/jetsked/` holds tiles and downloaded zips.
 - Logs: write to stderr and an optional file in
@@ -251,7 +251,7 @@ m, angles in rad, and `radius` is the effective earth radius in km
   above angle eps.
 - `ThetaFromHeights`, `DistanceFromEpsilon`, `SlantRangeFromHeights`,
   `VisibilityDistance`.
-- `F1Radius(qrg_MHz, d1, d2) = sqrt(300/qrg · d1·d2/(d1+d2))`, the first
+- `F1Radius(qrg_GHz, d1_km, d2_km) = sqrt(300/qrg · d1·d2/(d1+d2))` in m (the frequency is in **GHz**; every upstream caller passes `Bands.ToGHz`), the first
   Fresnel zone.
 - `DopplerShift(qrg, v) = qrg − qrg·c/(c+v)`.
 
@@ -364,7 +364,9 @@ hamlib `rotctld`.
 - `/nearestplanes.json`, `/airports.json`
 - `/planefeedsettings.json`
 
-Keep the paths, the query parameters and the JSON shapes unchanged. External
+Keep the paths, the query parameters and the JSON shapes unchanged, with one
+exception: `/settings.json` and `/planefeedsettings.json` keep their shape but
+**blank every secret field** (passwords, API keys, client secrets). External
 tools (AirScoutViewClient, loggers) depend on them. Bind to a configurable
 address; the default is `127.0.0.1`, not `+`.
 
@@ -373,10 +375,11 @@ address; the default is `127.0.0.1`, not `+`.
 Keep the upstream SQLite schemas. The `CREATE TABLE` statements are in
 `AircraftDatabase.cs`, `AircraftPositionDatabase.cs`, `StationDatabase.cs`,
 `ElevationDatabase.cs`, `PropagationDatabase.cs`, `MapDatabase.cs` and
-`SignalDatabase.cs`. Users can then **reuse their existing AirScout `.db3`
-files**, which matters most for the large propagation cache. **Elevation is the
-exception:** it uses JetSked's `.jskt` tiles, not the upstream elevation
-database.
+`SignalDatabase.cs`. **Existing AirScout `.db3` files are not imported.**
+Elevation uses JetSked's `.jskt` tiles, not the upstream elevation database,
+and upstream propagation caches were computed on different terrain data, so
+JetSked builds its own caches. Like upstream, keep one propagation cache per
+elevation model (`propagation/{globe,glo90,glo30}.db3`).
 
 Schema rules:
 
@@ -385,12 +388,14 @@ Schema rules:
 - `LastUpdated` columns hold Unix seconds (INT32). Watch out for 2038 and
   store them as INTEGER, which is 64-bit in SQLite.
 
-Update sources live under `http://www.airscout.eu/downloads/...`: ScoutBase
-`ElevationData`, `StationData`, `RigData` and `MapData`, plus `AircraftData`
-and the database download path. Keep them configurable and use HTTPS where it
-works. Users can also register their location or QRV
-(`/usr/upload_location.php` and `/usr/upload_qrv.php`). Do this **only on
-explicit user opt-in**.
+**No airscout.eu updaters.** Do not port upstream's `ElevationData`,
+`StationData`, `RigData`, `MapData` or `AircraftData` updaters. The
+application and its bundled reference data (aircraft, airports) are updated
+through the distribution: RPM, `.deb` and Flatpak. The only runtime downloads
+are the ones listed in `docs/privacy.md` (elevation tiles from the JetSked
+mirror, map tiles, plane feeds, the opt-in tar1090-db). Upstream's
+location/QRV upload (`/usr/upload_location.php`, `/usr/upload_qrv.php`) stays
+unbuilt; see `docs/privacy.md`.
 
 ---
 
@@ -439,6 +444,10 @@ explicit user opt-in**.
   capture it; never install or run Mono yourself. Store
   them in `tests/data/golden/*.json` and check them to ±1e-6 relative, or ±1 m for
   heights.
+- **Where JetSked fixes an upstream bug that changes a number**, the golden
+  test still checks the upstream value through a test-only switch that
+  reproduces the bug. A separate test checks JetSked's fixed value, with a
+  comment pointing at the `docs/upstream-deviations.md` entry.
 - Test the UDP protocol with byte-exact frames, including the checksum.
   `WinTestSimulator` behaviour becomes a test fixture.
 - Test each feed parser against a recorded response in `tests/data/feeds/`.

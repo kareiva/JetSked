@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 The JetSked contributors
+
+# Headless jetsked-cli: path and horizon calculations, server mode (later).
+jetsked_add_executable(jetsked-cli
+    SOURCES main.cpp
+    DEPS JetSked::core JetSked::elevation JetSked::propagation)

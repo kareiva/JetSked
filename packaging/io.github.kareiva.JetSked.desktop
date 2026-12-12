@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=JetSked
+GenericName=Aircraft scatter predictor
+Comment=Predict aircraft-scatter propagation for VHF/UHF/SHF amateur radio
+Exec=jetsked
+Icon=io.github.kareiva.JetSked
+Terminal=false
+Categories=HamRadio;Network;Science;
+Keywords=airscout;aircraft;scatter;propagation;ham;radio;vhf;uhf;
+StartupWMClass=jetsked

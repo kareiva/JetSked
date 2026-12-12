@@ -1,0 +1,8 @@
+{
+  "source": "Hand-written; exercises the golden loader only. Not upstream data.",
+  "function": "tests/support/golden.cpp:loadGolden",
+  "cases": [
+    { "in": { "a": 1.5, "b": 2.25 }, "out": { "sum": 3.75 } },
+    { "in": { "a": -1.0, "b": 1.0 }, "out": { "sum": 0.0 } }
+  ]
+}

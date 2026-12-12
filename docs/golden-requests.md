@@ -1,0 +1,60 @@
+# Golden-value requests
+
+Inputs for the human to run through upstream AirScout V1.4.5.1 under Mono
+(`AGENTS.md` §6). A small harness calling the static `ScoutBase.Core`
+functions is enough for G1–G3. Output one JSON file per set into
+`tests/data/golden/`, in the shape that `tests/support/golden.h` documents:
+`{"source", "function", "cases": [{"in": {...}, "out": {...}}]}`. Write
+doubles with the `"R"` round-trip format and the invariant culture.
+
+## G1 — `ScoutBase.Core/Propagation.cs` → `core_propagation.json`
+
+- R ∈ {6371, 8494.6667, 9556.5, 10193.6} km; h ∈ {0, 10, 150, 1500} m;
+  dist ∈ {0.05, 0.1, 1, 10, 50, 100, 300, 600, 900} km;
+  H ∈ {0, 1000, 5000, 9000, 12200} m.
+- Over that grid: `EpsilonFromHeights`, `ThetaFromHeights`,
+  `SlantRangeFromHeights(h, dist, H, R)`.
+- `HeightFromEpsilon(h, dist, eps, R)` and `DistanceFromEpsilon(h, H, eps, R)`
+  with eps ∈ {−0.02, −0.005, 0, 0.001, 0.005, 0.01, 0.05, 0.1} rad.
+- `F1Radius(q, d1, d2)`: q ∈ {0.05, 0.144, 0.432, 1.296, 10.368} GHz ×
+  (d1, d2) ∈ {(0,500), (1,499), (10,490), (250,250), (0.1,0.1)} km.
+- `VisibilityDistance(h1, h2, R)`: h1 ∈ {0, 10, 150}, h2 ∈ {1000, 12200}.
+- `DopplerShift(f, v)`: f ∈ {144e6, 432e6, 1296e6, 10368e6} Hz,
+  v ∈ {−250, −50, 0, 50, 250} m/s.
+
+## G2 — Maidenhead → `core_maidenhead.json`
+
+- `Check`, then `LatFromLoc`/`LonFromLoc` for all nine `PositionInRectangle`
+  values and `BoundsFromLoc`, for: JO50, JN59, KO24, IO91, AA00, RR99, KO24pq,
+  JO62qm, FN31pr, QF56od, GF15vc, jo50vs, KO24pq05, JO50vs48ax, RR99xx99xx,
+  AA00aa00aa.
+- `Check` on invalid inputs: "", J, JO5, JO50v, ZZ00, JO50yy, JO5O, JO50vs4,
+  KO24pq05zz.
+- `LocFromLatLon(lat, lon, small ∈ {false, true}, precision ∈ {4, 6, 8, 10},
+  autolength ∈ {false, true})` for (0, 0), (54.6872, 25.2797), (52.52, 13.405),
+  (−33.8688, 151.2093), (40.7128, −74.006), (−90, −180),
+  (89.99999, 179.99999), (90, 180), (51.5, −0.125),
+  (−0.0000001, −0.0000001).
+- `GetSubGrids(KO24, <each filter>, false, false)`.
+
+## G3 — `LatLon.cs` → `core_latlon.json`
+
+- `Distance`, `Bearing`, `MidPoint` for: JO50 ↔ JN59 centres;
+  (54.6872, 25.2797) ↔ (52.52, 13.405); (0, 0) ↔ (0, 179.9);
+  (−17, 178) ↔ (−18, −178); (89, 0) ↔ (89, 180); identical points.
+- `DestinationPoint` from (54.6872, 25.2797), bearings
+  {0, 45, 90, 180, 270, 359.9}° × distances {0, 1, 100, 1000, 5000} km.
+- `IntersectionPoint`: path (54.6872, 25.2797) → (52.52, 13.405) against planes
+  at (53.5, 19) with track {0, 90, 180, 270}, at (55, 20) track 180 and at
+  (51, 20) track 0; parallel tracks; identical points.
+
+## Later
+
+- **G4/G5 (Stage 4):** path and horizon for KO24pq ↔ JO62qm (144 MHz),
+  JO50 ↔ JN59 (144, 432), IO91wm ↔ JO01 (1296), FN31pr ↔ FN42 (10368), each
+  with a 10 m antenna, on SRTM3 and on GLOBE. Export the sampled elevation
+  profile, eps1/eps2 min, and min_H every 1 km. Horizon for KO24pq and JO50vs
+  at 144 and 432 MHz, 100 km.
+- **G6 (Stage 6):** `GetNearestPlanes` on a hand-made list of 12 planes around
+  the KO24pq ↔ JO62qm path (all with `Time = at`, plus 2 at `at − 60 s`),
+  maxradius 0, maxdist 30, maxalt 12200, maxdelta 1000.

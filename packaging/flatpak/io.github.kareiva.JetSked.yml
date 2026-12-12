@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 The JetSked contributors
+#
+# Stub. Build: flatpak-builder --user --install build-flatpak packaging/flatpak/io.github.kareiva.JetSked.yml
+# hamlib, libzip and qtkeychain are not in the KDE runtime and are built here.
+id: io.github.kareiva.JetSked
+runtime: org.kde.Platform
+runtime-version: '6.8'
+sdk: org.kde.Sdk
+command: jetsked
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --share=network          # plane feeds, map tiles, elevation tiles, UDP
+  - --device=all             # serial rotators and CAT
+  - --talk-name=org.freedesktop.secrets   # QtKeychain
+modules:
+  # TODO: add hamlib, libzip, qtkeychain and catch2 (tests off) modules with pinned sha256 sources.
+  - name: jetsked
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DJETSKED_BUILD_TESTS=OFF
+    sources:
+      - type: dir
+        path: ../..
