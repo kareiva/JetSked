@@ -17,6 +17,7 @@ add_executable(jetsked_tests
     unit/test_band_settings_plane.cpp
     unit/test_callsign.cpp
     unit/test_database.cpp
+    unit/test_elevation_tile.cpp
     unit/test_geo.cpp
     unit/test_golden.cpp
     unit/test_log.cpp

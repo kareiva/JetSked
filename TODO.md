@@ -21,14 +21,14 @@
 
 ## Prerequisites for later milestones
 
-These items block later milestones in `AGENTS.md` §7, not Stage 1. Each one
-names the milestone it blocks.
+These items block later milestones in `AGENTS.md` §7. Each one names the
+milestone it blocks.
 
 ### Data
 
 - [ ] **(human, in progress since 2026-12-12)** Elevation tiles with
-      `tools/elevation/build_tiles.py` on a workstation. The glo90 run is
-      going at ~3.7 tiles/s, about 2 h for 26,475 tiles. Still to do:
+      `tools/elevation/build_tiles.py` on a workstation. glo90 was at
+      24,100/26,475 tiles with 0 failures at 21:45 on 2026-12-12. Still to do:
   - finish glo90, run `--verify`, and note the output size;
   - run glo30 (estimated 15–20 h, bandwidth-bound) and globe (NOAA is slow,
     ~5 h);
@@ -82,17 +82,6 @@ the output format wanted. Agents never install or run Mono.
 - [ ] Capture sample responses from every web-server JSON endpoint
       (`/planes.json`, `/nearestplanes.json` and the rest) for API
       compatibility tests. **Blocks:** Milestone 5 (net).
-
----
-
-## Stage 1 — Scaffolding
-
-Written on 2026-12-12: build system, presets, module skeleton, core
-infrastructure, tests, lint configs, CI and packaging stubs. What is left:
-
-- [ ] Check that the first GitHub Actions run of `ci.yml` and `lint.yml`
-      passes on Fedora 44 and Debian 13 (the Debian package names come from
-      `docs/toolchain.md` and are untested).
 
 ---
 
