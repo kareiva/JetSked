@@ -91,9 +91,12 @@ int fetch(const Common &c, QTextStream &out, QTextStream &err)
         return kExitUsage;
     }
     const el::Downloader dl(QUrl(c.settings.elevation_mirror_url), c.root);
-    auto r = dl.fetch(c.model, {v[0], v[1], v[2], v[3]}, {}, [&](std::size_t done, std::size_t total) {
-        err << "\r" << done << '/' << total << " tiles" << Qt::flush;
-    });
+    auto r = dl.fetch(
+        c.model,
+        geo::GeoRect{.min_lat_deg = v[0], .min_lon_deg = v[1], .max_lat_deg = v[2], .max_lon_deg = v[3]}, {},
+        [&](std::size_t done, std::size_t total) {
+            err << "\r" << done << '/' << total << " tiles" << Qt::flush;
+        });
     err << '\n';
     if (!r) {
         err << "jetsked-cli elevation: " << r.error().message << '\n';
@@ -117,7 +120,7 @@ int at(const Common &c, QTextStream &out, QTextStream &err)
         pos = pos[0].split(u',');
     const auto lat = pos.size() == 2 ? number(pos[0]) : std::nullopt;
     const auto lon = pos.size() == 2 ? number(pos[1]) : std::nullopt;
-    if (!lat || !lon || !geo::isValid({*lat, *lon})) {
+    if (!lat || !lon || !geo::isValid(geo::GeoPoint{.lat_deg = *lat, .lon_deg = *lon})) {
         err << "usage: jetsked-cli elevation at LAT LON [--model M]\n";
         return kExitUsage;
     }
@@ -147,7 +150,7 @@ int at(const Common &c, QTextStream &out, QTextStream &err)
         stores.push_back(std::move(store));
     }
     const el::ElevationSource source(ptrs);
-    const auto s = source.elevationAt({*lat, *lon});
+    const auto s = source.elevationAt(geo::GeoPoint{.lat_deg = *lat, .lon_deg = *lon});
     out << "elevation: " << QString::number(s.elevation_m, 'f', 1) << " m\n"
         << "model:     " << QString::fromLatin1(el::model::name(c.model)) << '\n';
     if (!s.complete) {

@@ -26,7 +26,7 @@ namespace jetsked::elevation {
 
 namespace {
 
-constexpr qint64 kMaxJsonBytes = qint64{64} << 20U; // the glo30 manifest is ~5 MB
+constexpr qint64 kMaxJsonBytes = qint64{64} * 1024 * 1024; // the glo30 manifest is ~5 MB
 
 QString tr(const char *text)
 {
@@ -153,7 +153,7 @@ Result<Manifest> Downloader::localManifest(Model model) const
     return parseManifest(f.read(kMaxJsonBytes));
 }
 
-Result<FetchReport> Downloader::fetch(Model model, const geo::GeoRect &box, std::stop_token stop,
+Result<FetchReport> Downloader::fetch(Model model, const geo::GeoRect &box, const std::stop_token &stop,
                                       const Progress &progress) const
 {
     QNetworkAccessManager nam;
@@ -219,7 +219,7 @@ Result<FetchReport> Downloader::fetch(Model model, const geo::GeoRect &box, std:
             continue;
         }
         const QByteArray sha = QCryptographicHash::hash(*blob, QCryptographicHash::Sha256).toHex();
-        if (static_cast<std::uint64_t>(blob->size()) != entry.bytes || sha.toStdString() != entry.sha256) {
+        if (std::cmp_not_equal(blob->size(), entry.bytes) || sha.toStdString() != entry.sha256) {
             report.failures.push_back(tile + QStringLiteral(": ") +
                                       tr("size or sha256 does not match the manifest"));
             continue;

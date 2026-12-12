@@ -56,7 +56,8 @@ public:
     /// <root>/<model>/manifest.json), then every published tile in \p box that
     /// is missing or outdated. Tile failures are listed in the report; index
     /// and manifest errors and cancellation fail the whole call.
-    [[nodiscard]] Result<FetchReport> fetch(Model model, const geo::GeoRect &box, std::stop_token stop = {},
+    [[nodiscard]] Result<FetchReport> fetch(Model model, const geo::GeoRect &box,
+                                            const std::stop_token &stop = {},
                                             const Progress &progress = {}) const;
 
     /// The locally saved manifest of \p model, if any.

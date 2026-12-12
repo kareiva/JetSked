@@ -53,7 +53,7 @@ public:
         return QUrl(QStringLiteral("http://127.0.0.1:%1/%2").arg(m_server.serverPort()).arg(path));
     }
 
-    void set(const QByteArray &path, Response r) { m_routes.insert(path, std::move(r)); }
+    void set(const QByteArray &path, const Response &r) { m_routes.insert(path, r); }
     void set(const QByteArray &path, const QByteArray &body)
     {
         m_routes.insert(path, Response{200, body, {}});
@@ -74,7 +74,7 @@ private:
     void serve(QTcpSocket *s)
     {
         QObject::connect(s, &QTcpSocket::disconnected, s, &QObject::deleteLater);
-        auto buffer = std::make_shared<QByteArray>();
+        const auto buffer = std::make_shared<QByteArray>();
         QObject::connect(s, &QTcpSocket::readyRead, s, [this, s, buffer] {
             *buffer += s->readAll();
             const qsizetype end = buffer->indexOf("\r\n\r\n");

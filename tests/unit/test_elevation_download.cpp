@@ -20,7 +20,6 @@
 #include "mock_http_server.h"
 
 using namespace jetsked::elevation;
-using jetsked::geo::GeoRect;
 using jetsked::test::MockHttpServer;
 
 namespace {
@@ -209,7 +208,7 @@ TEST_CASE("a stop request cancels the fetch", "[elevation][download]")
     m.publish();
     const QTemporaryDir tmp;
     const Downloader dl(m.http.url(QStringLiteral("v1/")), tmp.path().toStdString());
-    std::stop_source stop;
+    const std::stop_source stop;
     stop.request_stop();
     auto r = dl.fetch(Model::Glo90, {54, 25, 55, 26}, stop.get_token());
     REQUIRE_FALSE(r);
