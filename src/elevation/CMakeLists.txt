@@ -3,5 +3,5 @@
 
 # Elevation tiles (.jskt), elevation paths and horizons.
 jetsked_add_library(elevation
-    SOURCES elevation.cpp manifest.cpp model.cpp tile.cpp tile_store.cpp
+    SOURCES downloader.cpp elevation.cpp manifest.cpp model.cpp tile.cpp tile_store.cpp
     DEPS JetSked::core PkgConfig::ZSTD Qt6::Network)

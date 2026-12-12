@@ -4,12 +4,13 @@
 include(Catch)
 
 # Shared test helpers: golden-file loader, temporary JetSked home.
-add_library(jetsked_testsupport STATIC support/golden.cpp support/golden.h support/temp_home.h)
+add_library(jetsked_testsupport STATIC support/golden.cpp support/golden.h support/mock_http_server.h
+    support/temp_home.h)
 target_include_directories(jetsked_testsupport PUBLIC support)
 target_compile_definitions(jetsked_testsupport
     PUBLIC JETSKED_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 target_link_libraries(jetsked_testsupport
-    PUBLIC JetSked::core Catch2::Catch2
+    PUBLIC JetSked::core Catch2::Catch2 Qt6::Network
     PRIVATE jetsked_compile_options)
 
 add_executable(jetsked_tests
@@ -17,6 +18,7 @@ add_executable(jetsked_tests
     unit/test_band_settings_plane.cpp
     unit/test_callsign.cpp
     unit/test_database.cpp
+    unit/test_elevation_download.cpp
     unit/test_elevation_tile.cpp
     unit/test_geo.cpp
     unit/test_golden.cpp
@@ -68,3 +70,20 @@ add_test(NAME cli.qrb COMMAND jetsked-cli qrb 54.6872,25.2797 52.52,13.405)
 set_tests_properties(cli.qrb PROPERTIES PASS_REGULAR_EXPRESSION "distance: 818\\.5 km\nbearing:  257\\.7 deg")
 add_test(NAME cli.loc.invalid COMMAND jetsked-cli loc SS00)
 set_tests_properties(cli.loc.invalid PROPERTIES WILL_FAIL TRUE)
+
+# elevation: with an empty JetSked home there is no data yet; the CLI says so
+# instead of silently answering 0 m. Never touches the network.
+set(_cli_home "${CMAKE_CURRENT_BINARY_DIR}/cli-home-empty")
+add_test(NAME cli.elevation.at.nodata COMMAND jetsked-cli elevation at 54.68 25.28)
+set_tests_properties(cli.elevation.at.nodata PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_cli_home}"
+    PASS_REGULAR_EXPRESSION "no glo90 data yet")
+add_test(NAME cli.elevation.fetch.badbox COMMAND jetsked-cli elevation fetch --bbox 55,25,54,26)
+set_tests_properties(cli.elevation.fetch.badbox PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_cli_home}"
+    PASS_REGULAR_EXPRESSION "invalid --bbox")
+add_test(NAME cli.elevation.http.mirror
+    COMMAND jetsked-cli elevation fetch --bbox 54,25,55,26 --mirror http://example.org/v1/)
+set_tests_properties(cli.elevation.http.mirror PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_cli_home}"
+    PASS_REGULAR_EXPRESSION "must be an https URL")

@@ -27,14 +27,14 @@ milestone it blocks.
 ### Data
 
 - [ ] **(human, in progress since 2026-12-12)** Elevation tiles with
-      `tools/elevation/build_tiles.py` on a workstation. glo90 was at
-      24,100/26,475 tiles with 0 failures at 21:45 on 2026-12-12. Still to do:
-  - finish glo90, run `--verify`, and note the output size;
+      `tools/elevation/build_tiles.py`. glo90 is built (26,475 tiles,
+      11.5 GB); its `index.json` and manifest are live at
+      `https://qrz.lt/ly2en/elevation/v1/` (2026-12-13) and the tiles are
+      uploading. Still to do:
+  - finish the glo90 tile upload; then a tile URL such as
+    `…/v1/glo90/N54/N54E025.jskt` must return the file (today it redirects);
   - run glo30 (estimated 15–20 h, bandwidth-bound) and globe (NOAA is slow,
-    ~5 h);
-  - upload `elevation/v1/` to `https://qrz.lt/ly2en/`, tiles first
-    and the manifests and `index.json` last;
-  - check that `https://qrz.lt/ly2en/elevation/v1/index.json` loads.
+    ~5 h), and upload them, tiles first, manifests and `index.json` last.
 
   **Blocks:** Milestone 2 (elevation).
 
@@ -109,11 +109,12 @@ Everything except the last item works on synthetic tiles made by the tests.
 Done on 2026-12-12: `.jskt` codec (checked against a tile written by
 `build_tiles.py`), models, `TileStore` with LRU, bilinear sampling across tile
 edges and the glo30 → glo90 → 0 m fallback (D15), manifest and `index.json`
-parsing with diffs. What is left:
+parsing with diffs; `Downloader` (sha256 and decode check before an atomic
+replace, same-origin redirects only, `JetSked/<version>` User-Agent, tested
+against a local mock server); `jetsked-cli elevation fetch|at`; the default
+mirror `https://qrz.lt/ly2en/elevation/v1/` and model glo90 in `Settings`.
+What is left:
 
-- [ ] `ElevationDownloader` (QtNetwork in a `Worker`): bbox → tiles, sha256
-      check, atomic rename, `JetSked/<version>` User-Agent. Test against a
-      local mock server.
 - [ ] `ElevationPath`: port `ElevationDatabase.cs:ElevationPathCreateFromLatLon`
       and `ElevationPath.cs` (sample count, `Bearing12` sampling, valid flags).
 - [ ] `LocalObstruction` (`LocalObstruction.cs`), guarded against distance 0,

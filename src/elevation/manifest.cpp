@@ -109,7 +109,7 @@ Result<MirrorIndex> parseIndex(const QByteArray &json)
         const auto model = model::parse(e.value(u"model").toString().toStdString());
         if (!model)
             continue;
-        const QString expected = QString::fromLatin1(model::name(*model)) + u"/manifest.json";
+        const QString expected = QString::fromLatin1(model::name(*model)) + QStringLiteral("/manifest.json");
         if (e.value(u"manifest").toString() != expected)
             return fail(tr("model %1 has an unexpected manifest path").arg(expected));
         idx.models.push_back({.model = *model,
