@@ -73,17 +73,19 @@ void bindHorizonKey(QSqlQuery &q, const HorizonKey &k)
     q.bindValue(QStringLiteral(":step"), k.step_m);
 }
 
-constexpr QLatin1StringView kPathWhere{
-    "Lat1 = :lat1 AND Lon1 = :lon1 AND h1 = :h1 AND Lat2 = :lat2 AND Lon2 = :lon2 AND h2 = :h2 AND QRG = :qrg "
+constexpr QLatin1StringView kPathWhere{"Lat1 = :lat1 AND Lon1 = :lon1 AND h1 = :h1 AND Lat2 = :lat2 AND Lon2 "
+                                       "= :lon2 AND h2 = :h2 AND QRG = :qrg "
+                                       "AND Radius = :radius AND F1_Clearance = :f1 AND StepWidth = :step"};
+constexpr QLatin1StringView kHorizonWhere{
+    "Lat = :lat AND Lon = :lon AND h = :h AND Dist = :dist AND QRG = :qrg "
     "AND Radius = :radius AND F1_Clearance = :f1 AND StepWidth = :step"};
-constexpr QLatin1StringView kHorizonWhere{"Lat = :lat AND Lon = :lon AND h = :h AND Dist = :dist AND QRG = :qrg "
-                                          "AND Radius = :radius AND F1_Clearance = :f1 AND StepWidth = :step"};
 
 } // namespace
 
 QString cacheFile(const QString &data_dir, elevation::Model model)
 {
-    return QDir(data_dir).filePath(QStringLiteral("propagation/") + QString::fromLatin1(elevation::model::name(model)) +
+    return QDir(data_dir).filePath(QStringLiteral("propagation/") +
+                                   QString::fromLatin1(elevation::model::name(model)) +
                                    QStringLiteral(".db3"));
 }
 
@@ -98,10 +100,12 @@ Result<PropagationCache> PropagationCache::open(const QString &file)
 }
 
 Result<std::optional<PropagationCache::CachedPath>>
-PropagationCache::findPath(const PropagationPath::Endpoints &ends, const PropagationPath::Settings &settings) const
+PropagationCache::findPath(const PropagationPath::Endpoints &ends,
+                           const PropagationPath::Settings &settings) const
 {
     QSqlQuery q(m_db.handle());
-    q.prepare(QStringLiteral("SELECT Eps1_Min, Eps2_Min, LastUpdated FROM PropagationPath WHERE ") + kPathWhere);
+    q.prepare(QStringLiteral("SELECT Eps1_Min, Eps2_Min, LastUpdated FROM PropagationPath WHERE ") +
+              kPathWhere);
     bindPathKey(q, ends, settings);
     if (!q.exec())
         return sqlFail(q);

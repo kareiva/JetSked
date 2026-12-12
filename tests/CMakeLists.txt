@@ -27,7 +27,9 @@ add_executable(jetsked_tests
     unit/test_maidenhead.cpp
     unit/test_modules.cpp
     unit/test_paths.cpp
+    unit/test_propagation_cache.cpp
     unit/test_propagation_math.cpp
+    unit/test_propagation_path.cpp
     unit/test_settings.cpp
     unit/test_units.cpp
     unit/test_worker.cpp

@@ -29,8 +29,10 @@ std::optional<EpsilonMin> epsilonMinFromProfile(std::span<const double> elevatio
         const double dist2 = static_cast<double>(count - i - 1) * p.step_m / 1000.0;
         const double f1c1 = f1RadiusM(p.qrg_ghz, dist1, dist2) * p.f1_clearance;
         const double f1c2 = f1RadiusM(p.qrg_ghz, dist2, dist1) * p.f1_clearance;
-        const double eps1 = epsilonFromHeights(p.h1_m, dist1 > nf ? dist1 : nf, elevation_m[i] + f1c1, p.radius_km);
-        const double eps2 = epsilonFromHeights(p.h2_m, dist2 > nf ? dist2 : nf, elevation_m[i] + f1c2, p.radius_km);
+        const double eps1 =
+            epsilonFromHeights(p.h1_m, dist1 > nf ? dist1 : nf, elevation_m[i] + f1c1, p.radius_km);
+        const double eps2 =
+            epsilonFromHeights(p.h2_m, dist2 > nf ? dist2 : nf, elevation_m[i] + f1c2, p.radius_km);
         // NaN (a one-sample profile has no Fresnel zone) never wins, as upstream
         if (eps1 > eps1_min)
             eps1_min = eps1;
@@ -43,8 +45,7 @@ std::optional<EpsilonMin> epsilonMinFromProfile(std::span<const double> elevatio
 PropagationPath::PropagationPath(const Endpoints &ends, const Settings &settings, EpsilonMin eps,
                                  std::optional<double> local_obstruction_rad, bool valid)
     : m_ends(ends), m_settings(settings), m_eps(eps), m_obstruction(local_obstruction_rad), m_valid(valid)
-{
-}
+{}
 
 bool PropagationPath::isLocallyObstructed() const noexcept
 {
@@ -123,7 +124,8 @@ std::optional<Intersection> PropagationPath::intersection(const geo::GeoPoint &f
     const double min_h = std::max(heightFromEpsilon(m_ends.h1_m, dist1, eps1Effective(), r),
                                   heightFromEpsilon(m_ends.h2_m, dist2, m_eps.eps2_min_rad, r));
     const double qrb = geo::distanceKm(*p, from);
-    const Intersection result{.position = *p, .qrb_km = qrb, .min_h_m = min_h, .dist1_km = dist1, .dist2_km = dist2};
+    const Intersection result{
+        .position = *p, .qrb_km = qrb, .min_h_m = min_h, .dist1_km = dist1, .dist2_km = dist2};
     if (max_distance_km < 0)
         return result;
     if (max_distance_km == 0 && qrb > distanceKm() / 2)
