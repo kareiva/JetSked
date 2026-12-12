@@ -34,10 +34,10 @@ TileStore::Lookup TileStore::tile(TileKey key) const
     {
         const std::scoped_lock lock(m_mutex);
         if (m_published && !m_published->contains(key))
-            return {State::Water, nullptr};
+            return {.state = State::Water, .tile = nullptr};
         if (const auto it = m_index.find(key); it != m_index.end()) {
             m_lru.splice(m_lru.begin(), m_lru, it->second);
-            return {State::Present, it->second->second};
+            return {.state = State::Present, .tile = it->second->second};
         }
     }
 
@@ -46,7 +46,7 @@ TileStore::Lookup TileStore::tile(TileKey key) const
     std::error_code ec;
     if (!std::filesystem::exists(path, ec)) {
         const std::scoped_lock lock(m_mutex);
-        return {m_published ? State::NotDownloaded : State::Water, nullptr};
+        return {.state = m_published ? State::NotDownloaded : State::Water, .tile = nullptr};
     }
     auto decoded = readTile(path);
     if (!decoded || decoded->key() != key || decoded->header().model != m_model) {
@@ -54,13 +54,13 @@ TileStore::Lookup TileStore::tile(TileKey key) const
             << (decoded ? QStringLiteral("%1: tile does not match its file name")
                               .arg(QString::fromStdString(path.string()))
                         : decoded.error().message);
-        return {State::Corrupt, nullptr};
+        return {.state = State::Corrupt, .tile = nullptr};
     }
-    auto shared = std::make_shared<const Tile>(std::move(*decoded));
+    auto const shared = std::make_shared<const Tile>(std::move(*decoded));
 
     const std::scoped_lock lock(m_mutex);
     if (const auto it = m_index.find(key); it != m_index.end())
-        return {State::Present, it->second->second};
+        return {.state = State::Present, .tile = it->second->second};
     m_lru.emplace_front(key, shared);
     m_index.emplace(key, m_lru.begin());
     m_cached_bytes += shared->memoryBytes();
@@ -69,7 +69,7 @@ TileStore::Lookup TileStore::tile(TileKey key) const
         m_index.erase(m_lru.back().first);
         m_lru.pop_back();
     }
-    return {State::Present, shared};
+    return {.state = State::Present, .tile = shared};
 }
 
 std::optional<std::int16_t> TileStore::sampleAt(const Tile &t, long row, long col, bool &incomplete) const
@@ -92,7 +92,7 @@ std::optional<std::int16_t> TileStore::sampleAt(const Tile &t, long row, long co
     else if (col >= cols)
         nk.west = nk.west == 179 ? -180 : nk.west + 1;
 
-    const auto clampedHere = [&]() -> std::optional<std::int16_t> {
+    const auto clampedHere = [&] -> std::optional<std::int16_t> {
         const std::int16_t v = t.at(static_cast<std::uint32_t>(std::clamp(row, 0L, rows - 1)),
                                     static_cast<std::uint32_t>(std::clamp(col, 0L, cols - 1)));
         return v == kNoData ? std::nullopt : std::optional(v);
