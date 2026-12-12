@@ -17,7 +17,6 @@ apply.
 | libzip | Elevation tile zips | BSD-3-Clause | 1.11.3 / 1.11.4 |
 | zstd | binCraft feeds | BSD-3-Clause (dual BSD/GPL-2.0) | 1.5.7 / 1.6.0 |
 | SQLite | Databases | Public domain | 3.46.1 / 3.51.2 |
-| tl::expected (if C++20 is kept) | Error handling | CC0-1.0 | header-only |
 | Catch2 v3 (tests only, not shipped) | Unit tests | BSL-1.0 | 3.7.1 / 3.13.0 |
 
 Qt HttpServer and Qt Charts are GPL-3.0 only in their open-source edition,

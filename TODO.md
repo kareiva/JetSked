@@ -23,29 +23,8 @@
 
 These must be resolved before, or alongside, Stage 1. Several need a human.
 
-### Repository and legal
-
-- [ ] **(human)** Create the GitHub repository `JetSked` and push the first commit,
-      including `.gitmodules` and the `AirScout` submodule pointer (upstream
-      `dl2alf/AirScout` at `fbadef0`, V1.4.5.1).
-- [ ] **(human)** Configure the GitHub repository:
-  - branch protection on `master`: require PRs and passing Actions checks,
-    and forbid force-push;
-  - enable Dependabot for GitHub Actions versions;
-  - enforce DCO sign-off, through the DCO GitHub App or a required check.
-
 ### Upstream services and data
 
-- [ ] **(human)** Ask DL2ALF or the airscout.eu operators about the update
-      server. Facts for the conversation are in `docs/data-sources.md` §1 and
-      §4:
-  - the elevation tile zips download over plain HTTP without registration;
-  - the station-data zips are password-protected behind the
-    `register.php`/`getkey.php` handshake;
-  - the site has no HTTPS.
-
-  Ask whether JetSked may download the tiles and station data, and whether
-  an HTTPS endpoint could be offered.
 - [ ] **(human)** Choose where JetSked hosts its preprocessed elevation tiles
       (GLOBE, Copernicus GLO-90/GLO-30), for example GitHub Releases or an
       object-storage bucket. It needs HTTPS, enough storage for the GLO-30
@@ -94,12 +73,6 @@ the output format wanted. Agents never install or run Mono.
       (`/planes.json`, `/nearestplanes.json` and the rest) for API
       compatibility tests.
 
-### Toolchain
-
-- [ ] **(human)** Decide between C++20 with `tl::expected`, and C++23 with
-      `std::expected`. Both distributions support C++23 (GCC 14 / Clang 19
-      and up); see `docs/toolchain.md`.
-
 ---
 
 ## Stage 1 — Scaffolding
@@ -109,7 +82,8 @@ with no features yet.
 
 ### Build system
 
-- [ ] Root `CMakeLists.txt` with C++20, warning flags (`-Wall -Wextra
+- [ ] Root `CMakeLists.txt` with C++23 (`CMAKE_CXX_STANDARD 23`, extensions
+      off), warning flags (`-Wall -Wextra
       -Wpedantic`, plus `-Werror` in CI), and the `JETSKED_BUILD_GUI`,
       `JETSKED_BUILD_TESTS` and `JETSKED_BUILD_TOOLS` options.
 - [ ] `CMakePresets.json` with `debug`, `release`, `relwithdebinfo` and `asan`
@@ -157,8 +131,8 @@ with no features yet.
 - [ ] Units: strong types or helpers for `Meters`, `Kilometers`, `Feet`,
       `Knots` and `Radians`/`Degrees`, with conversion functions, and unit
       tests for them.
-- [ ] Error handling: pick `std::expected` (if the minimum compilers allow) or
-      `tl::expected`, and add the alias in `core`.
+- [ ] Error handling: a `jetsked::Result<T>` alias over `std::expected` with
+      a project error type, in `core`.
 - [ ] Cancellation: a worker base class for `QThread` with `std::stop_token`
       support.
 - [ ] Database: a SQLite connection wrapper with one connection per thread,
@@ -233,3 +207,14 @@ Optional work that blocks nothing. Pick an item up only when asked.
 - [ ] Optional ASTER GDEM v3 elevation model (ASTER3/ASTER1 slots), served
       from our own preprocessed mirror. Needs a maintainer Earthdata account
       to fetch the source tiles.
+- [ ] **(human, later)** Ask DL2ALF or the airscout.eu operators about the update
+      server. Facts for the conversation are in `docs/data-sources.md` §1 and
+      §4:
+  - the elevation tile zips download over plain HTTP without registration;
+  - the station-data zips are password-protected behind the
+    `register.php`/`getkey.php` handshake;
+  - the site has no HTTPS.
+
+  Ask whether JetSked may download the tiles and station data, and whether
+  an HTTPS endpoint could be offered. This no longer blocks anything:
+  JetSked hosts its own elevation tiles and ships no station database.

@@ -17,8 +17,8 @@ minimum in `AGENTS.md`.
 | SQLite 3 | `sqlite-devel` | 3.51.2 | `libsqlite3-dev` | 3.46.1 |
 | Catch2 v3 | **`catch-devel`** | 3.13.0 | `catch2` | 3.7.1 |
 | CMake ≥ 3.24 | `cmake` | 4.3.0 | `cmake` | 3.31.6 |
-| GCC ≥ 13 | `gcc` | 16.0.1 | `gcc` | 14.2.0 |
-| Clang ≥ 17 | `clang` | 22.1.8 | `clang` | 19 |
+| GCC ≥ 14 | `gcc` | 16.0.1 | `gcc` | 14.2.0 |
+| Clang ≥ 19 | `clang` | 22.1.8 | `clang` | 19 |
 
 ## Gotchas
 
@@ -28,9 +28,9 @@ minimum in `AGENTS.md`.
   `cmake_minimum_required` versions below 3.5. Our `3.24` minimum is
   unaffected. Avoid third-party `FetchContent` projects that declare an
   older minimum.
-- **`std::expected`.** It needs `-std=c++23`. Both GCC 14 and Clang 19 with
-  libstdc++ 14 provide it in C++23 mode. While the project stays on C++20, use
-  `tl::expected` (CC0, header-only).
+- **C++23** (decided 2026-12-12). Debian 13's GCC 14 and Clang 19 with
+  libstdc++ 14 set the feature floor. `std::expected` is available.
+  `std::print` and `import std` are not reliable there, so don't use them.
 - **The lowest Qt is Debian's 6.8.** Fedora is on 6.11. Write code against Qt
   6.8 APIs and test on Debian in CI.
 - **Debian `qtkeychain-qt6-dev` is 0.15.** That is fine for the

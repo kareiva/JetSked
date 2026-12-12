@@ -34,6 +34,7 @@ with AirScout data or protocols. Never use it as a name for anything of ours.
 | Artwork | New JetSked artwork, or freely licensed GPL-compatible icons recorded in `THIRD_PARTY.md`. **Never reuse upstream icons or images.** |
 | Test framework | Catch2 v3. |
 | Charts | Qt Charts. |
+| C++ standard | C++23 (GCC ≥ 14, Clang ≥ 19). `std::expected`, not `tl::expected`. |
 | Supported distributions | Fedora 44+ and Debian 13 (trixie) only. Ubuntu and Arch are not targets. |
 | External services in tests | OpenSky and Thunderforest are **mocked** in tests. Tests never need real credentials. |
 | Elevation data | GLOBE → GLOBE slot, Copernicus GLO-90 → SRTM3 slot, Copernicus GLO-30 → SRTM1 slot. JetSked **hosts its own preprocessed copies**. ASTER is dropped for now (it may return as optional). See `docs/data-sources.md` §2. |
@@ -122,7 +123,9 @@ Rules:
 
 The stack is decided. Do not switch it without the maintainer's agreement.
 
-- **Language:** C++20 (GCC ≥ 13 or Clang ≥ 17).
+- **Language:** C++23 (`CMAKE_CXX_STANDARD 23`, no compiler extensions),
+  built with GCC ≥ 14 or Clang ≥ 19 against libstdc++ ≥ 14. These are the
+  Debian 13 versions.
 - **Build:** CMake ≥ 3.24 with Ninja. Use `FetchContent` only for small
   header-only libraries. Prefer the system packages that Fedora and Debian
   provide.
@@ -390,9 +393,13 @@ explicit user opt-in**.
 
 ## 5. Coding rules
 
-- C++20 with RAII. Do not use raw `new`/`delete` outside the Qt parent/child
-  tree. Use `std::span`, `std::optional`, `std::expected` (C++23, or
-  `tl::expected`) for fallible I/O.
+- C++23 with RAII. Do not use raw `new`/`delete` outside the Qt parent/child
+  tree.
+- Use `std::span` and `std::optional`, and `std::expected` for fallible I/O.
+- Use only C++23 features that both GCC 14 and Clang 19 with libstdc++ 14
+  support; CI enforces this with the Debian 13 compilers. Do not rely on
+  `std::print`, `import std` or other features that are missing or partial
+  there.
 - Format with `clang-format` and check with `clang-tidy`. The configs are in
   the repo root. Build with `-Wall -Wextra -Wpedantic -Werror` in CI.
 - Units belong in names or types: `alt_m`, `dist_km`, `qrg_mhz`, `eps_rad`.
