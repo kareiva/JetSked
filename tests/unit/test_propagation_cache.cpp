@@ -60,7 +60,7 @@ TEST_CASE("propagation paths are cached by their full key", "[propagation][cache
     SECTION("an older result does not replace a newer one")
     {
         REQUIRE(cache->storePath(path(0.009), sys_seconds{seconds{1'000}}));
-        CHECK((*cache->findPath(p.endpoints(), p.settings()).value())->eps.eps1_min_rad == 0.002);
+        CHECK(cache->findPath(p.endpoints(), p.settings()).value()->eps.eps1_min_rad == 0.002);
     }
     SECTION("a newer result replaces it; times after 2038 are fine")
     {
@@ -78,11 +78,11 @@ TEST_CASE("propagation paths are cached by their full key", "[propagation][cache
     }
     SECTION("invalid paths are not stored")
     {
-        PropagationPath bad = path(0.001, false);
-        PropagationPath::Endpoints e = bad.endpoints();
+        const PropagationPath bad = path(0.001, false);
+        const PropagationPath::Endpoints e = bad.endpoints();
         REQUIRE(cache->storePath(bad, sys_seconds{seconds{5'000'000'000}}));
         CHECK(cache->pathCount().value() == 1);
-        CHECK((*cache->findPath(e, bad.settings()).value())->eps.eps1_min_rad == 0.002);
+        CHECK(cache->findPath(e, bad.settings()).value()->eps.eps1_min_rad == 0.002);
     }
 }
 

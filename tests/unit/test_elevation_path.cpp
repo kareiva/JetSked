@@ -220,7 +220,7 @@ TEST_CASE("elevation path core is a pure function of an elevation callback", "[e
     }
     SECTION("cancellation")
     {
-        std::stop_source stop;
+        const std::stop_source stop;
         stop.request_stop();
         CHECK_FALSE(createElevationPath(p1, p2, 90.0, flat(0.0), stop.get_token()));
     }

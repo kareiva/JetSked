@@ -64,10 +64,20 @@ TEST_CASE("eps min is set by the highest obstacle", "[propagation][path]")
 
 TEST_CASE("Fresnel clearance raises eps min", "[propagation][path]")
 {
-    const auto eps = epsilonMinFromProfile(peakProfile(), params(0.6));
+    // Without suppression the Fresnel zone of the sea next to the station is
+    // steepest (27 m at 1 km); mask the first 20 km so the peak decides.
+    const auto near = epsilonMinFromProfile(peakProfile(), params(0.6));
+    REQUIRE(near);
+    CHECK(near->eps1_min_rad ==
+          Approx(epsilonFromHeights(10.0, 1.0, f1RadiusM(0.144, 1.0, 99.0) * 0.6, kRadius)));
+
+    const auto eps = epsilonMinFromProfile(peakProfile(), params(0.6, 20000.0));
     REQUIRE(eps);
     const double f1 = f1RadiusM(0.144, 50.0, 50.0) * 0.6;
     CHECK(eps->eps1_min_rad == Approx(epsilonFromHeights(10.0, 50.0, 500.0 + f1, kRadius)));
+    const auto bare = epsilonMinFromProfile(peakProfile(), params(0.0, 20000.0));
+    REQUIRE(bare);
+    CHECK(eps->eps1_min_rad > bare->eps1_min_rad);
 }
 
 TEST_CASE("near-field suppression evaluates close obstacles further out", "[propagation][path]")

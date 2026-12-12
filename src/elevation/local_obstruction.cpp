@@ -3,6 +3,7 @@
 #include "jetsked/elevation/local_obstruction.h"
 
 #include <cmath>
+#include <utility>
 
 namespace jetsked::elevation {
 
@@ -10,7 +11,7 @@ namespace {
 
 bool inRange(int deg) noexcept
 {
-    return deg >= 0 && static_cast<std::size_t>(deg) < LocalObstruction::kBearings;
+    return deg >= 0 && std::cmp_less(deg, LocalObstruction::kBearings);
 }
 
 } // namespace

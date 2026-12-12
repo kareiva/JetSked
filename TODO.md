@@ -129,26 +129,22 @@ Exit: `jetsked-cli path --my JO50 --dx JN59 --band 144` prints eps min and a
 min_H profile (CSV/JSON); `jetsked-cli horizon --loc KO24pq --band 432` works;
 goldens G4/G5 pass.
 
-- [ ] `propagation/propagation_path`: port
-      `PropagationDatabase.cs:PropagationPathCreateFromLatLon` (near-field
-      suppression, F1 clearance, eps min loop). It takes a terrain profile, so
-      goldens can feed upstream's exported profile.
-- [ ] `PropagationPath` info points, intersection and mid point
-      (`PropagationPath.cs:GetInfoPoint`, `GetIntersectionPoint`, `GetMidPoint`).
+Done on 2026-12-13, independent of the Stage 3 elevation path: the eps-min
+loop as `epsilonMinFromProfile` over a plain terrain profile (so goldens can
+feed upstream's exported profile), `PropagationPath` with info points,
+intersection and mid point, and `PropagationCache` (`propagation/<model>.db3`,
+upstream tables, upsert-if-newer, raw horizon BLOBs). Deviations D20–D22.
+What is left:
+
+- [ ] Wire `PropagationPath` to the Stage 3 `ElevationPath`: build the profile
+      from it, carry its validity, apply the local obstruction, and use
+      `PropagationCache` (find, else compute and store).
 - [ ] `propagation/propagation_horizon`: port `PropagationHorizonCreate` and
       `PropagationHorizon.cs:EpsilonMaxFromPath`, with local obstructions;
       cancellable, with per-bearing progress.
-- [ ] `PropagationCache`: one DB per elevation model
-      (`propagation/<model>.db3`), with the upstream
-      `PropagationPath`/`PropagationHorizon` tables and a `user_version`
-      migration. No import of upstream caches (D7).
 - [ ] `jetsked-cli path` and `horizon` subcommands (JSON and CSV, C locale).
 - [ ] **(human)** Capture goldens G4/G5; then add `path_*.json` and
       `horizon_*.json` tests.
-- [ ] Record the upstream bugs found in `PropagationPath.cs`,
-      `PropagationDatabase.cs` and `PropagationHorizon.cs` (wrong `F1Radius`
-      arguments, a horizon loop that never runs, an inverted max-distance
-      test) in `docs/upstream-deviations.md`, each with a test.
 
 ## Stage 5 — Stations
 

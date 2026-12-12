@@ -104,8 +104,8 @@ PropagationCache::findPath(const PropagationPath::Endpoints &ends,
                            const PropagationPath::Settings &settings) const
 {
     QSqlQuery q(m_db.handle());
-    q.prepare(QStringLiteral("SELECT Eps1_Min, Eps2_Min, LastUpdated FROM PropagationPath WHERE ") +
-              kPathWhere);
+    q.prepare(QStringLiteral("SELECT Eps1_Min, Eps2_Min, LastUpdated FROM PropagationPath WHERE %1")
+                  .arg(kPathWhere));
     bindPathKey(q, ends, settings);
     if (!q.exec())
         return sqlFail(q);
@@ -141,7 +141,7 @@ Result<void> PropagationCache::storePath(const PropagationPath &path, std::chron
 Result<std::optional<QByteArray>> PropagationCache::findHorizon(const HorizonKey &key) const
 {
     QSqlQuery q(m_db.handle());
-    q.prepare(QStringLiteral("SELECT Horizon FROM PropagationHorizon WHERE ") + kHorizonWhere);
+    q.prepare(QStringLiteral("SELECT Horizon FROM PropagationHorizon WHERE %1").arg(kHorizonWhere));
     bindHorizonKey(q, key);
     if (!q.exec())
         return sqlFail(q);
