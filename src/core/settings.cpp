@@ -13,7 +13,7 @@ namespace jetsked {
 
 namespace {
 // Top-level QSettings keys are written to the INI "[General]" section.
-const QString kVersionKey = QStringLiteral("version");
+constexpr QLatin1StringView kVersionKey{"version"};
 } // namespace
 
 Result<Settings> Settings::load(const QString &file)
@@ -22,7 +22,7 @@ Result<Settings> Settings::load(const QString &file)
     if (!QFileInfo::exists(file))
         return s;
 
-    QSettings ini(file, QSettings::IniFormat);
+    const QSettings ini(file, QSettings::IniFormat);
     if (ini.status() != QSettings::NoError)
         return fail(QStringLiteral("cannot read settings file %1").arg(file));
 

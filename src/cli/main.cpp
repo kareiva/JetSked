@@ -14,7 +14,7 @@
 
 int main(int argc, char *argv[])
 {
-    QCoreApplication app(argc, argv);
+    const QCoreApplication app(argc, argv);
     QCoreApplication::setApplicationName(QStringLiteral("jetsked-cli"));
     QCoreApplication::setApplicationVersion(QString::fromLatin1(jetsked::kVersionFull));
 
@@ -31,7 +31,7 @@ int main(int argc, char *argv[])
     parser.process(app);
 
     if (auto r = jetsked::log::install(); !r) {
-        std::fprintf(stderr, "%s\n", qPrintable(r.error().message));
+        (void)std::fprintf(stderr, "%s\n", qPrintable(r.error().message));
         return 1;
     }
 

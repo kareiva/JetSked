@@ -11,7 +11,7 @@
 
 TEST_CASE("log handler writes category and message to the file", "[core][log]")
 {
-    QTemporaryDir tmp;
+    const QTemporaryDir tmp;
     REQUIRE(jetsked::log::install(tmp.path()).has_value());
     qCWarning(jetsked_core) << "hello from the test";
     jetsked::log::uninstall();

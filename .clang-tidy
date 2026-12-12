@@ -8,6 +8,7 @@ Checks: >
   -bugprone-narrowing-conversions,
   cert-err33-c,
   clang-analyzer-*,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
   concurrency-*,
   cppcoreguidelines-pro-type-member-init,
   cppcoreguidelines-slicing,
@@ -16,12 +17,16 @@ Checks: >
   misc-unused-using-decls,
   modernize-*,
   -modernize-use-trailing-return-type,
+  -modernize-use-std-print,
   -modernize-avoid-c-arrays,
   performance-*,
   readability-container-size-empty,
   readability-make-member-function-const,
   readability-redundant-*,
   readability-simplify-boolean-expr
+# Disabled on purpose:
+#  modernize-use-std-print: std::print is not usable on the Debian 13 toolchain (AGENTS.md §5).
+#  clang-analyzer-optin.core.EnumCastOutOfRange: false positive inside Catch2's assertion macros.
 WarningsAsErrors: ''
 HeaderFilterRegex: '(src|tests)/.*'
 FormatStyle: file

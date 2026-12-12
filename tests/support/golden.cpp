@@ -30,7 +30,7 @@ Result<QJsonObject> loadGolden(const QString &name)
     if (!doc.isObject())
         return fail(QStringLiteral("%1: top level must be an object").arg(path));
 
-    const QJsonObject root = doc.object();
+    QJsonObject root = doc.object();
     for (const char *key : {"source", "function"}) {
         if (!root.value(QLatin1StringView(key)).isString())
             return fail(QStringLiteral("%1: missing string \"%2\"").arg(path, QLatin1StringView(key)));

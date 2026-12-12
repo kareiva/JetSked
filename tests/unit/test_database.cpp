@@ -15,26 +15,31 @@ using jetsked::Database;
 using jetsked::Migration;
 
 namespace {
-const std::array<Migration, 2> kMigrations{{
-    {1, "CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT NOT NULL)"},
-    {2, "ALTER TABLE t ADD COLUMN LastUpdated INTEGER; CREATE INDEX t_name ON t(name)"},
-}};
+// A function, not a static: QString construction could throw during static init.
+std::array<Migration, 2> migrations()
+{
+    return {{
+        {.version = 1, .sql = "CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT NOT NULL)"},
+        {.version = 2, .sql = "ALTER TABLE t ADD COLUMN LastUpdated INTEGER; CREATE INDEX t_name ON t(name)"},
+    }};
 }
+} // namespace
 
 TEST_CASE("migrations run forward and set user_version", "[core][database]")
 {
-    QTemporaryDir tmp;
+    const QTemporaryDir tmp;
     const QString path = tmp.filePath("test.db3");
+    const auto steps = migrations();
 
     {
-        auto db = Database::open(path, std::span(kMigrations).first(1));
+        auto db = Database::open(path, std::span(steps).first(1));
         REQUIRE(db.has_value());
         CHECK(db->userVersion() == 1);
         QSqlQuery q(db->handle());
         REQUIRE(q.exec("INSERT INTO t (name) VALUES ('a')"));
     }
     {
-        auto db = Database::open(path, kMigrations);
+        auto db = Database::open(path, steps);
         REQUIRE(db.has_value());
         CHECK(db->userVersion() == 2);
         QSqlQuery q(db->handle());
@@ -50,22 +55,23 @@ TEST_CASE("migrations run forward and set user_version", "[core][database]")
 
 TEST_CASE("a database newer than the code is refused", "[core][database]")
 {
-    QTemporaryDir tmp;
+    const QTemporaryDir tmp;
     const QString path = tmp.filePath("test.db3");
-    REQUIRE(Database::open(path, kMigrations).has_value());
-    auto db = Database::open(path, std::span(kMigrations).first(1));
+    const auto steps = migrations();
+    REQUIRE(Database::open(path, steps).has_value());
+    auto db = Database::open(path, std::span(steps).first(1));
     REQUIRE_FALSE(db.has_value());
     CHECK(db.error().message.contains("newer"));
 }
 
 TEST_CASE("a failing migration rolls back", "[core][database]")
 {
-    QTemporaryDir tmp;
+    const QTemporaryDir tmp;
     const std::array<Migration, 2> bad{{
-        {1, "CREATE TABLE ok (id INTEGER)"},
-        {2, "CREATE TABLE half (id INTEGER); THIS IS NOT SQL"},
+        {.version = 1, .sql = "CREATE TABLE ok (id INTEGER)"},
+        {.version = 2, .sql = "CREATE TABLE half (id INTEGER); THIS IS NOT SQL"},
     }};
-    auto db = Database::open(tmp.filePath("bad.db3"), bad);
+    const auto db = Database::open(tmp.filePath("bad.db3"), bad);
     REQUIRE_FALSE(db.has_value());
 
     auto again = Database::open(tmp.filePath("bad.db3"), std::span(bad).first(1));
@@ -79,7 +85,7 @@ TEST_CASE("a failing migration rolls back", "[core][database]")
 
 TEST_CASE("migration versions must be consecutive", "[core][database]")
 {
-    QTemporaryDir tmp;
-    const std::array<Migration, 1> gap{{{2, "CREATE TABLE x (id INTEGER)"}}};
+    const QTemporaryDir tmp;
+    const std::array<Migration, 1> gap{{{.version = 2, .sql = "CREATE TABLE x (id INTEGER)"}}};
     CHECK_FALSE(Database::open(tmp.filePath("gap.db3"), gap).has_value());
 }

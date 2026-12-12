@@ -36,8 +36,7 @@ void Worker::stop()
         return;
     m_stop.request_stop();
     if (!m_thread->wait(QDeadlineTimer(30'000)))
-        qCWarning(jetsked_core) << "worker" << metaObject()->className()
-                                << "did not stop within 30 s; waiting";
+        qCWarning(jetsked_core) << "worker" << m_thread->objectName() << "did not stop within 30 s; waiting";
     m_thread->wait();
     m_thread.reset();
 }

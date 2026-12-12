@@ -12,7 +12,7 @@ using jetsked::Settings;
 
 TEST_CASE("missing settings file gives defaults", "[core][settings]")
 {
-    QTemporaryDir tmp;
+    const QTemporaryDir tmp;
     auto s = Settings::load(tmp.filePath("none.ini"));
     REQUIRE(s.has_value());
     CHECK(*s == Settings{});
@@ -20,7 +20,7 @@ TEST_CASE("missing settings file gives defaults", "[core][settings]")
 
 TEST_CASE("settings round-trip", "[core][settings]")
 {
-    QTemporaryDir tmp;
+    const QTemporaryDir tmp;
     const QString file = tmp.filePath("sub/dir/jetsked.ini");
     REQUIRE(Settings{}.save(file).has_value());
     auto s = Settings::load(file);
@@ -30,7 +30,7 @@ TEST_CASE("settings round-trip", "[core][settings]")
 
 TEST_CASE("settings from a newer JetSked are rejected", "[core][settings]")
 {
-    QTemporaryDir tmp;
+    const QTemporaryDir tmp;
     const QString file = tmp.filePath("jetsked.ini");
     QFile f(file);
     REQUIRE(f.open(QIODevice::WriteOnly));

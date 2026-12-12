@@ -14,16 +14,16 @@
 
 int main(int argc, char *argv[])
 {
-    QApplication app(argc, argv);
+    const QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("JetSked"));
     QApplication::setApplicationVersion(QString::fromLatin1(jetsked::kVersionFull));
     QApplication::setDesktopFileName(QString::fromLatin1(jetsked::kApplicationId));
 
     const auto paths = jetsked::Paths::resolve();
     if (!paths.ensureExist())
-        std::fprintf(stderr, "jetsked: cannot create the JetSked directories\n");
+        (void)std::fprintf(stderr, "jetsked: cannot create the JetSked directories\n");
     if (auto r = jetsked::log::install(paths.logDirectory()); !r)
-        std::fprintf(stderr, "%s\n", qPrintable(r.error().message));
+        (void)std::fprintf(stderr, "%s\n", qPrintable(r.error().message));
 
     jetsked::app::MainWindow window;
     window.show();

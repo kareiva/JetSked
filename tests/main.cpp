@@ -10,6 +10,6 @@
 
 int main(int argc, char *argv[])
 {
-    QCoreApplication app(argc, argv);
+    const QCoreApplication app(argc, argv);
     return Catch::Session().run(argc, argv);
 }

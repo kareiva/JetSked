@@ -41,8 +41,8 @@ void handler(QtMsgType type, const QMessageLogContext &context, const QString &m
                  QString::fromLatin1(context.category ? context.category : "default"), message)
             .toUtf8();
 
-    QMutexLocker lock(&g_mutex);
-    std::fwrite(line.constData(), 1, static_cast<std::size_t>(line.size()), stderr);
+    const QMutexLocker lock(&g_mutex);
+    (void)std::fwrite(line.constData(), 1, static_cast<std::size_t>(line.size()), stderr);
     if (g_file) {
         g_file->write(line);
         g_file->flush();
@@ -53,7 +53,7 @@ void handler(QtMsgType type, const QMessageLogContext &context, const QString &m
 
 Result<void> install(const QString &directory)
 {
-    QMutexLocker lock(&g_mutex);
+    const QMutexLocker lock(&g_mutex);
     g_file.reset();
     if (!directory.isEmpty()) {
         if (!QDir().mkpath(directory))
@@ -72,7 +72,7 @@ Result<void> install(const QString &directory)
 void uninstall()
 {
     qInstallMessageHandler(g_previous);
-    QMutexLocker lock(&g_mutex);
+    const QMutexLocker lock(&g_mutex);
     g_file.reset();
 }
 

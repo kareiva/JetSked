@@ -21,7 +21,7 @@ namespace {
 
 QAtomicInteger<quint64> g_connectionCounter;
 
-Result<void> exec(QSqlDatabase &db, const QString &sql)
+Result<void> exec(QSqlDatabase const &db, const QString &sql)
 {
     QSqlQuery query(db);
     if (!query.exec(sql))
@@ -29,7 +29,7 @@ Result<void> exec(QSqlDatabase &db, const QString &sql)
     return {};
 }
 
-Result<int> readUserVersion(QSqlDatabase &db)
+Result<int> readUserVersion(QSqlDatabase const &db)
 {
     QSqlQuery query(db);
     if (!query.exec(QStringLiteral("PRAGMA user_version")) || !query.next())

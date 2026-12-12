@@ -58,8 +58,8 @@ TEST_CASE("XDG variables decide the directories", "[core][paths]")
 
 TEST_CASE("JETSKED_HOME selects portable mode", "[core][paths]")
 {
-    EnvGuard home("JETSKED_HOME");
-    QTemporaryDir tmp;
+    const EnvGuard home("JETSKED_HOME");
+    const QTemporaryDir tmp;
     REQUIRE(tmp.isValid());
     qputenv("JETSKED_HOME", tmp.path().toUtf8());
 
@@ -72,7 +72,7 @@ TEST_CASE("JETSKED_HOME selects portable mode", "[core][paths]")
 
 TEST_CASE("TempHome gives each test its own tree", "[core][paths]")
 {
-    jetsked::test::TempHome home;
+    const jetsked::test::TempHome home;
     REQUIRE(home.isValid());
     CHECK(Paths::resolve().data == home.paths().data);
     CHECK(QDir(home.paths().logDirectory()).exists());
