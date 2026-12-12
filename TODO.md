@@ -106,19 +106,11 @@ against the live mirror; `jetsked-cli elevation at 54.68 25.28` and
 `elevation path --my KO24pq --dx JO62qm` work.
 Everything except the last item works on synthetic tiles made by the tests.
 
-- [ ] `elevation/jskt_reader`: header, version check, zstd, row-delta undo,
-      CRC-32 (`docs/elevation-format.md`). Test with a test-side encoder and
-      corrupt, truncated and wrong-version tiles.
-- [ ] `elevation/tile_grid.h`: sample position from `lat0/lon0/dlat/dlon`;
-      bilinear interpolation across tile edges; GLOBE pixel-is-area versus
-      Copernicus pixel-is-point; widening Copernicus longitude spacing.
-- [ ] `ElevationModel` enum (`globe`/`glo90`/`glo30`, mapped to upstream
-      GLOBE/SRTM3/SRTM1) with step widths 1000/90/30 m
-      (`ElevationDatabase.cs:GetDefaultStepWidth`).
-- [ ] `TileStore`: thread-safe LRU of decoded tiles under
-      `$XDG_DATA_HOME/jetsked/elevation/<model>/`. A tile missing from the
-      manifest is 0 m; glo30 falls back to glo90, then 0.
-- [ ] Manifest and `index.json` parser, with a diff of changed tiles.
+Done on 2026-12-12: `.jskt` codec (checked against a tile written by
+`build_tiles.py`), models, `TileStore` with LRU, bilinear sampling across tile
+edges and the glo30 → glo90 → 0 m fallback (D15), manifest and `index.json`
+parsing with diffs. What is left:
+
 - [ ] `ElevationDownloader` (QtNetwork in a `Worker`): bbox → tiles, sha256
       check, atomic rename, `JetSked/<version>` User-Agent. Test against a
       local mock server.

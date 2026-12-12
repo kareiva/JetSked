@@ -10,6 +10,8 @@ compile_commands.json
 /jetsked-work/
 /jetsked-out/
 *.jskt
+# Tiny hand-made test fixtures are the exception.
+!/tests/data/elevation/*.jskt
 *.jskt.part
 *.db3
 *.db3-wal
