@@ -35,7 +35,7 @@ jobs:
       - name: Install dependencies (Fedora)
         if: matrix.distro.family == 'fedora'
         run: |
-          dnf -y --disablerepo=fedora-cisco-openh264 --setopt=install_weak_deps=False --setopt=retries=5 install git cmake ninja-build gcc-c++ clang ccache pkgconf-pkg-config \
+          dnf -y --disablerepo=fedora-cisco-openh264 --setopt=install_weak_deps=False --setopt=retries=5 install git cmake ninja-build gcc-c++ clang compiler-rt ccache pkgconf-pkg-config \
             qt6-qtbase-devel qt6-qthttpserver-devel qt6-qtcharts-devel qt6-qtserialport-devel \
             qtkeychain-qt6-devel hamlib-devel libzip-devel libzstd-devel sqlite-devel catch-devel
       - name: Install dependencies (Debian)
