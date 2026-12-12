@@ -26,7 +26,7 @@ sudo dnf install cmake ninja-build gcc-c++ pkgconf-pkg-config \
 
 # Debian 13
 sudo apt install cmake ninja-build g++ pkg-config \
-    qt6-base-dev qt6-httpserver-dev qt6-charts-dev qt6-serialport-dev qtkeychain-qt6-dev \
+    qt6-base-dev qt6-httpserver-dev qt6-websockets-dev qt6-charts-dev qt6-serialport-dev qtkeychain-qt6-dev \
     libhamlib-dev libzip-dev libzstd-dev libsqlite3-dev libqt6sql6-sqlite catch2
 ```
 

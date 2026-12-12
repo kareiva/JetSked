@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     container: registry.fedoraproject.org/fedora:44
     steps:
-      - run: dnf -y install clang-tools-extra git
+      - run: dnf -y --disablerepo=fedora-cisco-openh264 --setopt=install_weak_deps=False --setopt=retries=5 install clang-tools-extra git
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -36,7 +36,7 @@ jobs:
     container: registry.fedoraproject.org/fedora:44
     steps:
       - run: |
-          dnf -y install git cmake ninja-build clang clang-tools-extra pkgconf-pkg-config \
+          dnf -y --disablerepo=fedora-cisco-openh264 --setopt=install_weak_deps=False --setopt=retries=5 install git cmake ninja-build clang clang-tools-extra pkgconf-pkg-config \
             qt6-qtbase-devel qt6-qthttpserver-devel qt6-qtcharts-devel qt6-qtserialport-devel \
             qtkeychain-qt6-devel hamlib-devel libzip-devel libzstd-devel sqlite-devel catch-devel
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

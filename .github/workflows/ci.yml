@@ -35,7 +35,7 @@ jobs:
       - name: Install dependencies (Fedora)
         if: matrix.distro.family == 'fedora'
         run: |
-          dnf -y install git cmake ninja-build gcc-c++ clang ccache pkgconf-pkg-config \
+          dnf -y --disablerepo=fedora-cisco-openh264 --setopt=install_weak_deps=False --setopt=retries=5 install git cmake ninja-build gcc-c++ clang ccache pkgconf-pkg-config \
             qt6-qtbase-devel qt6-qthttpserver-devel qt6-qtcharts-devel qt6-qtserialport-devel \
             qtkeychain-qt6-devel hamlib-devel libzip-devel libzstd-devel sqlite-devel catch-devel
       - name: Install dependencies (Debian)
@@ -44,7 +44,7 @@ jobs:
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends \
             git ca-certificates cmake ninja-build g++ clang ccache pkg-config \
-            qt6-base-dev qt6-httpserver-dev qt6-charts-dev qt6-serialport-dev qtkeychain-qt6-dev \
+            qt6-base-dev qt6-httpserver-dev qt6-websockets-dev qt6-charts-dev qt6-serialport-dev qtkeychain-qt6-dev \
             libhamlib-dev libzip-dev libzstd-dev libsqlite3-dev libqt6sql6-sqlite catch2
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

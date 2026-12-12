@@ -8,6 +8,7 @@ minimum in `AGENTS.md`.
 |---|---|---|---|---|
 | Qt ≥ 6.5 (base) | `qt6-qtbase-devel` | 6.11.3 | `qt6-base-dev` | 6.8.2 |
 | QtHttpServer | `qt6-qthttpserver-devel` | 6.11.3 | `qt6-httpserver-dev` | 6.8.2 |
+| QtWebSockets (needed by QtHttpServer's CMake config) | pulled in by `qt6-qthttpserver-devel` | — | **`qt6-websockets-dev`**, install explicitly | 6.8.2 |
 | Qt Charts | `qt6-qtcharts-devel` | 6.11.3 | `qt6-charts-dev` | 6.8.2 |
 | QtSerialPort | `qt6-qtserialport-devel` | 6.11.3 | `qt6-serialport-dev` | 6.8.2 |
 | QtKeychain (Qt 6) | `qtkeychain-qt6-devel` | 0.16.0 | `qtkeychain-qt6-dev` | 0.15.0 |
@@ -22,6 +23,10 @@ minimum in `AGENTS.md`.
 
 ## Gotchas
 
+- **Debian's `qt6-httpserver-dev` does not depend on `qt6-websockets-dev`**,
+  but its CMake config (`Qt6HttpServerDependencies.cmake`) requires Qt
+  WebSockets. Without it, `find_package(Qt6 COMPONENTS HttpServer)` fails.
+  Install both. (Found by the first Debian 13 CI run, 2026-12-12.)
 - **Fedora's Catch2 v3 is `catch-devel`.** `catch2-devel` on Fedora 44 is
   still Catch2 **2.13**. The CI and the README must install `catch-devel`.
 - **CMake 4 on Fedora.** CMake 4 dropped compatibility with
