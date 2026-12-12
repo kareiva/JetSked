@@ -79,10 +79,9 @@ struct ElevationPath {
 /// Port of ElevationDatabase.ElevationPathCreateFromBearing: the end point is
 /// destinationPoint(p1, bearing, dist), then the path is built between the
 /// two points (so Bearing12 and Distance are recomputed from them).
-[[nodiscard]] Result<ElevationPath> createElevationPathFromBearing(const geo::GeoPoint &p1, double bearing_deg,
-                                                                   double dist_km, double step_width_m,
-                                                                   const ElevationFn &elevation,
-                                                                   std::stop_token stop = {});
+[[nodiscard]] Result<ElevationPath>
+createElevationPathFromBearing(const geo::GeoPoint &p1, double bearing_deg, double dist_km,
+                               double step_width_m, const ElevationFn &elevation, std::stop_token stop = {});
 
 /// Convenience: sample \p source.
 [[nodiscard]] ElevationFn elevationFn(const ElevationSource &source);

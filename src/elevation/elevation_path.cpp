@@ -75,8 +75,9 @@ std::size_t elevationPathSampleCount(double dist_km, double step_width_m) noexce
 }
 
 // port of ScoutBase.Elevation/ElevationDatabase.cs:ElevationPathCreateFromLatLon
-Result<ElevationPath> createElevationPath(const geo::GeoPoint &p1, const geo::GeoPoint &p2, double step_width_m,
-                                          const ElevationFn &elevation, std::stop_token stop)
+Result<ElevationPath> createElevationPath(const geo::GeoPoint &p1, const geo::GeoPoint &p2,
+                                          double step_width_m, const ElevationFn &elevation,
+                                          std::stop_token stop)
 {
     if (!finitePoint(p1) || !finitePoint(p2))
         return fail(QStringLiteral("invalid elevation path end point"));
@@ -105,9 +106,9 @@ Result<ElevationPath> createElevationPath(const geo::GeoPoint &p1, const geo::Ge
 }
 
 // port of ScoutBase.Elevation/ElevationDatabase.cs:ElevationPathCreateFromBearing
-Result<ElevationPath> createElevationPathFromBearing(const geo::GeoPoint &p1, double bearing_deg, double dist_km,
-                                                     double step_width_m, const ElevationFn &elevation,
-                                                     std::stop_token stop)
+Result<ElevationPath> createElevationPathFromBearing(const geo::GeoPoint &p1, double bearing_deg,
+                                                     double dist_km, double step_width_m,
+                                                     const ElevationFn &elevation, std::stop_token stop)
 {
     if (!std::isfinite(bearing_deg) || !std::isfinite(dist_km) || dist_km < 0.0)
         return fail(QStringLiteral("invalid elevation path bearing or distance"));

@@ -127,7 +127,8 @@ TEST_CASE("elevation path over synthetic tiles", "[elevation][path]")
         const double last_km = ep->sampleDistanceKm(ep->count() - 1);
         CHECK(last_km <= dist_km);
         CHECK(last_km > dist_km - (step_m / 1000.0));
-        CHECK(geo::distanceKm(ep->samplePoint(ep->count() - 1), p2) == Approx(dist_km - last_km).margin(1e-6));
+        CHECK(geo::distanceKm(ep->samplePoint(ep->count() - 1), p2) ==
+              Approx(dist_km - last_km).margin(1e-6));
 
         for (std::size_t i = 0; i < ep->count(); i += 97) {
             INFO("sample " << i);

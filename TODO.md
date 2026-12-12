@@ -111,13 +111,15 @@ replace, same-origin redirects only, `JetSked/<version>` User-Agent, tested
 against a local mock server); `jetsked-cli elevation fetch|at`; the default
 mirror `https://qrz.lt/ly2en/elevation/v1/` and model glo90 in `Settings`.
 Checked against the live mirror on 2026-12-13 (`fetch` and `at` for N54E025).
+Done on 2026-12-13: `ElevationPath` (D16–D18), `LocalObstruction` (D19), the
+data notices in `share/jetsked/elevation/NOTICE.txt`, and
+`jetsked-cli elevation path` (text, csv, json; checked against the live mirror
+on a 74 km path inside N54E024–N54E025).
 What is left:
 
-- [ ] `ElevationPath`: port `ElevationDatabase.cs:ElevationPathCreateFromLatLon`
-      and `ElevationPath.cs` (sample count, `Bearing12` sampling, valid flags).
-- [ ] `LocalObstruction` (`LocalObstruction.cs`), guarded against distance 0,
-      NaN and bearing 360.
-- [ ] Ship the GLOBE/Copernicus notice text under `share/jetsked/`.
+- [ ] Run the exit check `elevation path --my KO24pq --dx JO62qm` against the
+      live mirror. It needs `elevation fetch --bbox 52,13,55,26` first
+      (39 glo90 tiles, roughly 25 MB), so it was not run by an agent.
 
 ## Stage 4 — Propagation (Milestone 3)
 
