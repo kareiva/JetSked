@@ -40,7 +40,9 @@ function(jetsked_add_library name)
     configure_file("${PROJECT_SOURCE_DIR}/cmake/templates/logging.cpp.in"
                    "${_gen}/logging_${name}.cpp" @ONLY)
 
-    add_library(jetsked_${name} STATIC ${ARG_SOURCES} "${_gen}/logging_${name}.cpp")
+    # Public headers are listed as sources so AUTOMOC sees their Q_OBJECT classes.
+    file(GLOB_RECURSE _headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
+    add_library(jetsked_${name} STATIC ${ARG_SOURCES} ${_headers} "${_gen}/logging_${name}.cpp")
     add_library(JetSked::${name} ALIAS jetsked_${name})
     target_include_directories(jetsked_${name}
         PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include" "${_gen}")

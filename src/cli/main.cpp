@@ -23,8 +23,8 @@ int main(int argc, char *argv[])
         QStringLiteral("JetSked: aircraft-scatter propagation prediction (command line)."));
     parser.addHelpOption();
     parser.addVersionOption();
-    const QCommandLineOption pathsOption(QStringLiteral("paths"),
-                                         QStringLiteral("Print the config, data, cache and state directories."));
+    const QCommandLineOption pathsOption(
+        QStringLiteral("paths"), QStringLiteral("Print the config, data, cache and state directories."));
     parser.addOption(pathsOption);
     parser.addPositionalArgument(QStringLiteral("command"),
                                  QStringLiteral("One of: path, horizon, server (not implemented yet)."));

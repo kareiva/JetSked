@@ -90,14 +90,10 @@ the output format wanted. Agents never install or run Mono.
 Written on 2026-12-12: build system, presets, module skeleton, core
 infrastructure, tests, lint configs, CI and packaging stubs. What is left:
 
-- [ ] **(human)** Install the missing build dependencies on the dev machine
-      (`qt6-qthttpserver-devel qt6-qtcharts-devel qt6-qtserialport-devel
-      qtkeychain-qt6-devel libzip-devel catch-devel clang-tools-extra`).
-      Then run `cmake --preset debug && cmake --build --preset debug &&
-      ctest --preset debug`, and the `asan` preset, and fix what fails.
-      So far only `src/core` has been compile-checked (GCC and Clang, clean).
 - [ ] Run `clang-format` and `clang-tidy` over the tree once
-      `clang-tools-extra` is installed, and fix or tune what they report.
+      `clang-tools-extra` is installed (`sudo dnf install clang-tools-extra`),
+      and fix or tune what they report. The build itself is clean: GCC 16 and
+      Clang 23 with `-Werror`, plus ASan/UBSan, all 24 tests pass.
 - [ ] Check that the first GitHub Actions run of `ci.yml` and `lint.yml`
       passes on Fedora 44 and Debian 13 (the Debian package names come from
       `docs/toolchain.md` and are untested).

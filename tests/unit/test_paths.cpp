@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 The JetSked contributors
 
-#include "temp_home.h"
-
 #include "jetsked/core/paths.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -11,14 +9,17 @@
 #include <QTemporaryDir>
 #include <QtEnvironmentVariables>
 
+#include "temp_home.h"
+
 using jetsked::Paths;
 
 namespace {
 // Restores an environment variable when the test ends.
 class EnvGuard {
 public:
-    explicit EnvGuard(const char *name) : m_name(name), m_had(qEnvironmentVariableIsSet(name)),
-                                          m_old(qgetenv(name)) {}
+    explicit EnvGuard(const char *name)
+        : m_name(name), m_had(qEnvironmentVariableIsSet(name)), m_old(qgetenv(name))
+    {}
     ~EnvGuard()
     {
         if (m_had)
@@ -38,8 +39,8 @@ private:
 
 TEST_CASE("XDG variables decide the directories", "[core][paths]")
 {
-    EnvGuard home("JETSKED_HOME"), cfg("XDG_CONFIG_HOME"), data("XDG_DATA_HOME"),
-        cache("XDG_CACHE_HOME"), state("XDG_STATE_HOME");
+    EnvGuard home("JETSKED_HOME"), cfg("XDG_CONFIG_HOME"), data("XDG_DATA_HOME"), cache("XDG_CACHE_HOME"),
+        state("XDG_STATE_HOME");
     qunsetenv("JETSKED_HOME");
     qputenv("XDG_CONFIG_HOME", "/x/config");
     qputenv("XDG_DATA_HOME", "/x/data");

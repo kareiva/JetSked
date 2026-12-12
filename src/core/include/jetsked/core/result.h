@@ -17,8 +17,7 @@ struct Error {
 };
 
 /// Return type for fallible operations (I/O, parsing, network).
-template <typename T>
-using Result = std::expected<T, Error>;
+template <typename T> using Result = std::expected<T, Error>;
 
 /// Shorthand for returning a failure: `return fail(u"cannot open %1"_s.arg(path));`
 [[nodiscard]] inline std::unexpected<Error> fail(QString message)

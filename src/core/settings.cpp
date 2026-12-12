@@ -12,8 +12,9 @@
 namespace jetsked {
 
 namespace {
-const QString kVersionKey = QStringLiteral("General/version");
-}
+// Top-level QSettings keys are written to the INI "[General]" section.
+const QString kVersionKey = QStringLiteral("version");
+} // namespace
 
 Result<Settings> Settings::load(const QString &file)
 {
@@ -30,9 +31,8 @@ Result<Settings> Settings::load(const QString &file)
     if (!ok || version < 1)
         return fail(QStringLiteral("invalid settings version in %1").arg(file));
     if (version > kCurrentVersion)
-        return fail(QStringLiteral("settings file %1 is from a newer JetSked (version %2)")
-                        .arg(file)
-                        .arg(version));
+        return fail(
+            QStringLiteral("settings file %1 is from a newer JetSked (version %2)").arg(file).arg(version));
     // Future: migrate older versions forward here, one step at a time.
     s.version = kCurrentVersion;
     return s;

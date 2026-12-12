@@ -74,9 +74,8 @@ Result<void> migrate(QSqlDatabase &db, std::span<const Migration> migrations)
             return r;
         }
         if (!db.commit())
-            return fail(QStringLiteral("cannot commit migration %1: %2")
-                            .arg(m.version)
-                            .arg(db.lastError().text()));
+            return fail(
+                QStringLiteral("cannot commit migration %1: %2").arg(m.version).arg(db.lastError().text()));
         qCInfo(jetsked_core) << "migrated" << db.databaseName() << "to schema version" << m.version;
     }
     return {};
@@ -102,8 +101,8 @@ Result<Database> Database::open(const QString &path, std::span<const Migration> 
         if (!db.open())
             return fail(QStringLiteral("cannot open %1: %2").arg(path, db.lastError().text()));
 
-        for (const char *pragma : {"PRAGMA journal_mode = WAL", "PRAGMA foreign_keys = ON",
-                                   "PRAGMA synchronous = NORMAL"}) {
+        for (const char *pragma :
+             {"PRAGMA journal_mode = WAL", "PRAGMA foreign_keys = ON", "PRAGMA synchronous = NORMAL"}) {
             if (auto r = exec(db, QString::fromLatin1(pragma)); !r)
                 return std::unexpected(r.error());
         }
@@ -117,8 +116,7 @@ Database::Database(QString connectionName) : m_connectionName(std::move(connecti
 
 Database::Database(Database &&other) noexcept
     : m_connectionName(std::exchange(other.m_connectionName, QString()))
-{
-}
+{}
 
 Database &Database::operator=(Database &&other) noexcept
 {
