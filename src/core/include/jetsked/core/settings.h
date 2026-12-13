@@ -71,8 +71,16 @@ struct Settings {
     QString map_provider = QStringLiteral("osm");
 
     /// [planes] feed_url: the user's own readsb/dump1090/tar1090 receiver
-    /// (http or https); empty: no plane feed.
+    /// (http or https); empty: none configured.
     QString feed_url;
+    /// [planes] feeds: the switched-on plane feeds, by key: "receiver"
+    /// (feed_url), "adsblol", "opensky". Their planes are combined. None by
+    /// default (no automatic network use); a settings file from before this
+    /// key with a feed_url gets {"receiver"}.
+    QStringList feeds_enabled;
+    /// [planes] opensky_client_id: the user's OpenSky API client; its secret
+    /// is in the keyring (secret_keys::kOpenSkyClientSecret).
+    QString opensky_client_id;
     /// [planes] accepted_terms: DisclaimerAcceptance keys ("name/version")
     /// of the feed terms the user accepted (upstream DisclaimerAccepted).
     QStringList accepted_terms;

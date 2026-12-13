@@ -53,6 +53,14 @@ public:
     [[nodiscard]] QSpinBox *webPortBox() const noexcept { return m_web_port; }
     [[nodiscard]] QLineEdit *thunderforestKeyEdit() const noexcept { return m_tf_key; }
     [[nodiscard]] QLineEdit *openSkySecretEdit() const noexcept { return m_os_secret; }
+    [[nodiscard]] QCheckBox *receiverBox() const noexcept { return m_use_receiver; }
+    [[nodiscard]] QLineEdit *receiverUrlEdit() const noexcept { return m_receiver_url; }
+    [[nodiscard]] QCheckBox *adsbLolBox() const noexcept { return m_use_adsblol; }
+    [[nodiscard]] QCheckBox *openSkyBox() const noexcept { return m_use_opensky; }
+    [[nodiscard]] QLineEdit *openSkyIdEdit() const noexcept { return m_os_id; }
+
+    /// Open the dialog on the Plane Feeds page.
+    void showFeedsPage();
 
     void accept() override;
 
@@ -67,7 +75,7 @@ private:
     QWidget *elevationPage(const Settings &s);
     QWidget *serverPage(const Settings &s);
     QWidget *mapPage();
-    QWidget *feedsPage();
+    QWidget *feedsPage(const Settings &s);
     QLineEdit *secretEdit(SecretField &field, QWidget *parent);
     void loadSecret(SecretField &field, const QString &key);
     void updateState();
@@ -85,6 +93,12 @@ private:
     QSpinBox *m_web_port = nullptr;
     QLineEdit *m_tf_key = nullptr;
     QLineEdit *m_os_secret = nullptr;
+    QCheckBox *m_use_receiver = nullptr;
+    QLineEdit *m_receiver_url = nullptr;
+    QCheckBox *m_use_adsblol = nullptr;
+    QCheckBox *m_use_opensky = nullptr;
+    QLineEdit *m_os_id = nullptr;
+    QWidget *m_feeds_page = nullptr;
     SecretField m_tf;
     SecretField m_os;
     QLabel *m_error = nullptr;

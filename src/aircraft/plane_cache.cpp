@@ -132,6 +132,22 @@ std::map<std::string, double, std::less<>> PlaneCache::headings(double min_moved
     return out;
 }
 
+std::vector<PlaneInfo> PlaneCache::reports() const
+{
+    const std::scoped_lock lock(m_mutex);
+    std::vector<PlaneInfo> out;
+    out.reserve(m_planes.size());
+    for (const auto &[hex, e] : m_planes)
+        out.push_back(e.current);
+    return out;
+}
+
+void PlaneCache::clear()
+{
+    const std::scoped_lock lock(m_mutex);
+    m_planes.clear();
+}
+
 std::size_t PlaneCache::size() const
 {
     const std::scoped_lock lock(m_mutex);

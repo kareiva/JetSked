@@ -18,6 +18,8 @@
 #include "jetsked/maps/provider.h"
 #include "jetsked/maps/tile_cache.h"
 #include "jetsked/maps/tile_fetcher.h"
+#include "jetsked/planefeeds/adsblol_feed.h"
+#include "jetsked/planefeeds/opensky_feed.h"
 #include "jetsked/planefeeds/readsb_feed.h"
 #include "jetsked/version.h"
 
@@ -31,7 +33,6 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenuBar>
@@ -59,6 +60,8 @@ namespace el = elevation;
 using Clock = std::chrono::system_clock;
 
 constexpr std::chrono::seconds kFeedInterval{5};
+constexpr double kFeedRadiusKm = 500.0;              ///< planes asked for around the station
+constexpr std::chrono::minutes kPlaneTtl{5};
 constexpr double kNearRadiusKm = 500.0; ///< downloaded first, around my station
 constexpr double kClickRadiusPx = 16.0; ///< a click this close to a plane selects it
 
@@ -144,7 +147,11 @@ MainWindow::MainWindow(QWidget *parent)
     applyMapProvider(m_settings.map_provider);
 
     openElevation();
-    restartFeed();
+    m_merge = new QTimer(this);
+    m_merge->setInterval(1000);
+    connect(m_merge, &QTimer::timeout, this, &MainWindow::mergeFeeds);
+    m_merge->start();
+    restartFeeds();
     if (m_settings.elevation_pending_area) {
         statusBar()->showMessage(tr("Resuming the elevation download…"), 5000);
         downloadElevation(*m_settings.elevation_pending_area);
@@ -165,7 +172,7 @@ MainWindow::~MainWindow()
         m_download.join();
     m_plane_controller.reset();
     m_path_controller.reset();
-    m_feed.reset();
+    m_feeds.clear();
     m_tile_thread.quit();
     m_tile_thread.wait();
 }
@@ -234,7 +241,10 @@ void MainWindow::buildUi()
     addDockWidget(Qt::RightDockWidgetArea, planes_dock);
 
     m_status_path = new QLabel(this);
-    m_status_feed = new QLabel(this);
+    m_status_feed = new QToolButton(this);
+    m_status_feed->setAutoRaise(true);
+    m_status_feed->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    connect(m_status_feed, &QToolButton::clicked, this, [this] { showOptionsAt(true); });
     m_status_elevation = new QLabel(this);
     statusBar()->addWidget(m_status_path, 1);
     statusBar()->addPermanentWidget(m_status_elevation);
@@ -336,7 +346,18 @@ void MainWindow::buildMenus()
     elev->addAction(tr("&Download for the visible map area"), this, &MainWindow::downloadVisibleArea);
 
     auto *planes = menuBar()->addMenu(tr("&Planes"));
-    planes->addAction(tr("Own &receiver URL…"), this, &MainWindow::setFeedUrl);
+    // the same switches as Settings ▸ Options ▸ Plane Feeds
+    const std::array<std::pair<QString, QString>, 3> feeds{{{QStringLiteral("receiver"), tr("Own &receiver")},
+                                                            {QStringLiteral("adsblol"), tr("&adsb.lol")},
+                                                            {QStringLiteral("opensky"), tr("&OpenSky")}}};
+    for (const auto &[key, label] : feeds) {
+        QAction *a = planes->addAction(label);
+        a->setCheckable(true);
+        connect(a, &QAction::triggered, this, [this, key](bool on) { setFeedEnabled(key, on); });
+        m_feed_actions.insert(key, a);
+    }
+    planes->addSeparator();
+    planes->addAction(tr("Feed &settings…"), this, [this] { showOptionsAt(true); });
 
     auto *settings = menuBar()->addMenu(tr("&Settings"));
     settings->addAction(tr("&Options…"), this, &MainWindow::showOptions);
@@ -434,43 +455,201 @@ void MainWindow::restartPathController()
     }
 }
 
-void MainWindow::restartFeed()
+namespace {
+
+/// A feed instance for its name, version and terms (not started).
+std::unique_ptr<planefeeds::IPlaneFeed> feedPrototype(const QString &key)
 {
-    m_feed.reset();
-    if (m_settings.feed_url.isEmpty()) {
-        m_status_feed->setText(tr("No plane feed — Planes ▸ Own receiver URL"));
-        return;
-    }
-    m_feed = std::make_unique<planefeeds::FeedRunner>(
-        std::make_unique<planefeeds::ReadsbFeed>(QUrl(m_settings.feed_url)), *m_plane_cache);
-    const planefeeds::FeedArgs args{
-        .area = {}, .my = {}, .min_alt_m = 0.0, .max_alt_m = aircraft::kMaxAltitudeM};
-    const QPointer<MainWindow> self(this);
-    // the user's own receiver has no terms to accept
-    auto r = m_feed->start(args, kFeedInterval, false, [self](const planefeeds::FeedStatus &s) {
-        // called on the feed thread
-        QMetaObject::invokeMethod(
-            qApp,
-            [self, s] {
-                if (self)
-                    self->onFeedStatus(s);
-            },
-            Qt::QueuedConnection);
-    });
-    if (!r) {
-        m_status_feed->setText(tr("Feed: %1").arg(r.error().message));
-        m_feed.reset();
-        return;
-    }
-    m_status_feed->setText(tr("Feed: connecting to %1").arg(QUrl(m_settings.feed_url).host()));
+    if (key == u"adsblol")
+        return std::make_unique<planefeeds::AdsbLolFeed>();
+    if (key == u"opensky")
+        return std::make_unique<planefeeds::OpenSkyFeed>(QString(), QString());
+    return std::make_unique<planefeeds::ReadsbFeed>();
 }
 
-void MainWindow::onFeedStatus(const planefeeds::FeedStatus &s)
+QString feedKeyOf(const gui::FeedDescriptor &d)
 {
-    if (!s.error.isEmpty())
-        m_status_feed->setText(tr("Feed error: %1").arg(s.error));
-    else
-        m_status_feed->setText(tr("Feed: %1 planes, %2 usable").arg(s.received).arg(s.accepted));
+    for (const QString &key : {QStringLiteral("receiver"), QStringLiteral("adsblol"), QStringLiteral("opensky")})
+        if (feedPrototype(key)->name() == d.name)
+            return key;
+    return {};
+}
+
+} // namespace
+
+void MainWindow::restartFeeds(const std::optional<QString> &opensky_secret)
+{
+    ++m_feeds_generation;
+    m_feeds.clear(); // stops their threads
+    m_plane_cache->clear();
+    m_feeds_centre = stationCentre();
+    const std::uint64_t generation = m_feeds_generation;
+    for (const QString &key : std::as_const(m_settings.feeds_enabled)) {
+        if (key == u"opensky" && !opensky_secret) {
+            // the secret comes from the keyring, asynchronously
+            m_secrets->read(QString(gui::secret_keys::kOpenSkyClientSecret), this,
+                            [this, generation](const std::optional<QString> &secret, const QString & /*error*/) {
+                                if (generation == m_feeds_generation)
+                                    startFeed(QStringLiteral("opensky"), secret.value_or(QString()), generation);
+                            });
+            continue;
+        }
+        startFeed(key, key == u"opensky" ? *opensky_secret : QString(), generation);
+    }
+    syncFeedActions();
+    updateFeedStatus();
+}
+
+void MainWindow::startFeed(const QString &key, const QString &secret, std::uint64_t generation)
+{
+    auto slot = std::make_unique<FeedSlot>();
+    slot->key = key;
+    std::unique_ptr<planefeeds::IPlaneFeed> feed;
+    std::chrono::seconds every = kFeedInterval;
+    if (key == u"receiver") {
+        slot->label = tr("Own receiver");
+        if (m_settings.feed_url.isEmpty())
+            slot->error = tr("no URL set");
+        else
+            feed = std::make_unique<planefeeds::ReadsbFeed>(QUrl(m_settings.feed_url));
+    } else if (key == u"adsblol") {
+        slot->label = QStringLiteral("adsb.lol");
+        slot->credit = tr("adsb.lol (ODbL)");
+        feed = std::make_unique<planefeeds::AdsbLolFeed>();
+    } else if (key == u"opensky") {
+        slot->label = QStringLiteral("OpenSky");
+        slot->credit = tr("The OpenSky Network, https://opensky-network.org");
+        if (m_settings.opensky_client_id.isEmpty() || secret.isEmpty())
+            slot->error = tr("client ID or secret missing");
+        else
+            feed = std::make_unique<planefeeds::OpenSkyFeed>(m_settings.opensky_client_id, secret);
+    } else {
+        return;
+    }
+    if (feed) {
+        const bool accepted = !gui::needsAcceptance(gui::FeedDescriptor::from(*feed), m_settings.accepted_terms);
+        slot->runner = std::make_unique<planefeeds::FeedRunner>(std::move(feed), *slot->cache);
+        const planefeeds::FeedArgs args{.area = elevation::boxAround(m_feeds_centre, kFeedRadiusKm),
+                                        .my = m_feeds_centre,
+                                        .min_alt_m = 0.0,
+                                        .max_alt_m = aircraft::kMaxAltitudeM};
+        const QPointer<MainWindow> self(this);
+        auto r = slot->runner->start(args, every, accepted, [self, key, generation](const planefeeds::FeedStatus &st) {
+            // called on the feed thread
+            QMetaObject::invokeMethod(
+                qApp,
+                [self, key, generation, st] {
+                    if (!self || generation != self->m_feeds_generation)
+                        return;
+                    for (const auto &f : self->m_feeds)
+                        if (f->key == key)
+                            f->status = st;
+                    self->mergeFeeds();
+                    self->updateFeedStatus();
+                },
+                Qt::QueuedConnection);
+        });
+        if (!r) {
+            slot->error = r.error().message;
+            slot->runner.reset();
+        }
+    }
+    m_feeds.push_back(std::move(slot));
+    updateFeedStatus();
+}
+
+void MainWindow::mergeFeeds()
+{
+    // the newest report of every plane, from any feed
+    const auto cutoff = aircraft::PlaneCache::Clock::now() - kPlaneTtl;
+    for (const auto &f : m_feeds) {
+        f->cache->removeOlderThan(cutoff);
+        const auto reports = f->cache->reports();
+        m_plane_cache->insertOrUpdateIfNewer(reports);
+    }
+    m_plane_cache->removeOlderThan(cutoff);
+}
+
+void MainWindow::updateFeedStatus()
+{
+    if (m_feeds.empty()) {
+        m_status_feed->setText(tr("No plane feed — Planes menu"));
+        m_status_feed->setToolTip(tr("Switch plane feeds on in the Planes menu."));
+        return;
+    }
+    QStringList parts;
+    QStringList tips;
+    for (const auto &f : m_feeds) {
+        if (!f->error.isEmpty()) {
+            parts << tr("%1: off").arg(f->label);
+            tips << tr("%1: %2").arg(f->label, f->error);
+        } else if (!f->status) {
+            parts << tr("%1: …").arg(f->label);
+            tips << tr("%1: connecting").arg(f->label);
+        } else if (!f->status->error.isEmpty()) {
+            parts << tr("%1: error").arg(f->label);
+            tips << tr("%1: %2").arg(f->label, f->status->error);
+        } else {
+            parts << tr("%1: %2").arg(f->label).arg(f->status->accepted);
+            tips << tr("%1: %2 planes received, %3 usable; next poll in %4 s")
+                        .arg(f->label)
+                        .arg(f->status->received)
+                        .arg(f->status->accepted)
+                        .arg(f->status->next_poll.count());
+        }
+        if (!f->credit.isEmpty())
+            tips << tr("   Data: %1").arg(f->credit);
+    }
+    m_status_feed->setText(parts.join(QStringLiteral(" · ")));
+    tips << tr("Click for the feed settings.");
+    m_status_feed->setToolTip(tips.join(u'\n'));
+}
+
+void MainWindow::syncFeedActions()
+{
+    for (auto it = m_feed_actions.cbegin(); it != m_feed_actions.cend(); ++it)
+        it.value()->setChecked(m_settings.feeds_enabled.contains(it.key()));
+}
+
+QStringList MainWindow::acceptTerms(const QStringList &keys)
+{
+    QStringList ok;
+    for (const QString &key : keys) {
+        const auto desc = gui::FeedDescriptor::from(*feedPrototype(key));
+        if (gui::needsAcceptance(desc, m_settings.accepted_terms)) {
+            const auto a = gui::DisclaimerDialog::ask(desc, this);
+            if (!a)
+                continue;
+            m_settings.accepted_terms.push_back(a->key());
+        }
+        ok.push_back(key);
+    }
+    return ok;
+}
+
+void MainWindow::setFeedEnabled(const QString &key, bool on)
+{
+    if (!on) {
+        m_settings.feeds_enabled.removeAll(key);
+        saveSettings();
+        restartFeeds();
+        return;
+    }
+    // missing settings: switch it on in the options, where they are entered
+    if ((key == u"receiver" && m_settings.feed_url.isEmpty()) ||
+        (key == u"opensky" && m_settings.opensky_client_id.isEmpty())) {
+        syncFeedActions();
+        showOptionsAt(true, key);
+        return;
+    }
+    if (acceptTerms({key}).isEmpty()) {
+        syncFeedActions();
+        return;
+    }
+    if (!m_settings.feeds_enabled.contains(key))
+        m_settings.feeds_enabled.push_back(key);
+    saveSettings();
+    restartFeeds();
 }
 
 void MainWindow::applyMapProvider(const QString &key)
@@ -503,6 +682,10 @@ void MainWindow::applyMapProvider(const QString &key)
 
 void MainWindow::showPath()
 {
+    // online feeds ask for the planes around my station: follow it
+    if (geo::distanceKm(stationCentre(), m_feeds_centre) > kFeedRadiusKm / 5.0 &&
+        std::ranges::any_of(m_settings.feeds_enabled, [](const QString &k) { return k != u"receiver"; }))
+        restartFeeds();
     if (!m_path_controller)
         return;
     const QString my_call = m_my_call->text().trimmed().toUpper();
@@ -811,18 +994,43 @@ void MainWindow::downloadFinished(const QString &text, bool done)
 
 void MainWindow::showOptions()
 {
-    gui::OptionsDialog dlg(m_settings, *m_secrets, this);
+    showOptionsAt(false);
+}
+
+void MainWindow::showOptionsAt(bool feeds_page, const QString &switch_on)
+{
+    Settings start = m_settings;
+    if (!switch_on.isEmpty() && !start.feeds_enabled.contains(switch_on))
+        start.feeds_enabled.push_back(switch_on);
+    gui::OptionsDialog dlg(start, *m_secrets, this);
+    if (feeds_page)
+        dlg.showFeedsPage();
     if (dlg.exec() != QDialog::Accepted)
         return;
     const Settings before = m_settings;
     m_settings = dlg.settings();
-    gui::applySecretChanges(*m_secrets, dlg.secretChanges());
+    // feeds switched on here need their terms accepted, like in the menu
+    const QStringList newly = [&] {
+        QStringList n;
+        for (const QString &k : std::as_const(m_settings.feeds_enabled))
+            if (!before.feeds_enabled.contains(k))
+                n.push_back(k);
+        return n;
+    }();
+    const QStringList accepted = acceptTerms(newly);
+    for (const QString &k : newly)
+        if (!accepted.contains(k))
+            m_settings.feeds_enabled.removeAll(k);
+    const auto secrets = dlg.secretChanges();
+    gui::applySecretChanges(*m_secrets, secrets);
     saveSettings();
     if (m_settings.elevation_model != before.elevation_model ||
         m_settings.elevation_mirror_url != before.elevation_mirror_url ||
         m_settings.best_case_elevation != before.best_case_elevation)
         openElevation();
     applyMapProvider(m_settings.map_provider);
+    // the keyring write may not have finished yet: pass a new secret along
+    restartFeeds(secrets.opensky_client_secret);
     showPath();
 }
 
@@ -834,9 +1042,10 @@ void MainWindow::firstRunIfNeeded()
 
 void MainWindow::runWizard()
 {
-    const planefeeds::ReadsbFeed receiver;
-    gui::FirstRunWizard wizard(m_settings, {gui::FeedDescriptor::from(receiver)}, m_settings.accepted_terms,
-                               this);
+    std::vector<gui::FeedDescriptor> feeds;
+    for (const QString &key : {QStringLiteral("receiver"), QStringLiteral("adsblol"), QStringLiteral("opensky")})
+        feeds.push_back(gui::FeedDescriptor::from(*feedPrototype(key)));
+    gui::FirstRunWizard wizard(m_settings, feeds, m_settings.accepted_terms, this);
     if (wizard.exec() != QDialog::Accepted)
         return;
     const auto c = wizard.choices();
@@ -850,33 +1059,21 @@ void MainWindow::runWizard()
     loadFields();
     saveSettings();
     applyMapProvider(m_settings.map_provider);
-    if (c.feed)
-        setFeedUrl();
+    if (c.feed) {
+        const QString key = feedKeyOf(*c.feed);
+        if (!key.isEmpty() && !m_settings.feeds_enabled.contains(key))
+            m_settings.feeds_enabled.push_back(key);
+        saveSettings();
+        const bool needs_input = (key == u"receiver" && m_settings.feed_url.isEmpty()) || key == u"opensky";
+        if (needs_input)
+            showOptionsAt(true); // the receiver URL, or the OpenSky client
+        else
+            restartFeeds();
+    }
     if (c.download_elevation)
         downloadElevation(c.area);
     else
         openElevation();
-}
-
-void MainWindow::setFeedUrl()
-{
-    bool ok = false;
-    const QString url = QInputDialog::getText(
-        this, tr("Own receiver"),
-        tr("URL of your readsb, dump1090 or tar1090 receiver, e.g. http://192.168.1.10/dump1090\n"
-           "(leave empty for no plane feed):"),
-        QLineEdit::Normal, m_settings.feed_url, &ok);
-    if (!ok)
-        return;
-    const QUrl u(url.trimmed());
-    if (!url.trimmed().isEmpty() &&
-        (!u.isValid() || (u.scheme() != u"http" && u.scheme() != u"https") || u.host().isEmpty())) {
-        QMessageBox::warning(this, tr("Own receiver"), tr("Enter an http:// or https:// URL."));
-        return;
-    }
-    m_settings.feed_url = url.trimmed();
-    saveSettings();
-    restartFeed();
 }
 
 void MainWindow::showAbout()

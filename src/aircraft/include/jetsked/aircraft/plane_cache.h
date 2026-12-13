@@ -50,6 +50,11 @@ public:
 
     [[nodiscard]] std::size_t size() const;
 
+    /// The newest report of every plane, as received (not extrapolated);
+    /// for combining several feeds into one cache.
+    [[nodiscard]] std::vector<PlaneInfo> reports() const;
+    void clear();
+
     /// Direction of travel [deg, 0 = north] from each plane's last two
     /// reported positions, for planes that moved at least \p min_moved_km
     /// between them (closer reports give no usable direction). Keyed by hex.

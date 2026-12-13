@@ -86,7 +86,8 @@ TEST_CASE("options dialog edits a copy of the settings", "[gui][dialogs]")
     MemorySecretStore secrets;
     secrets.write(QString(secret_keys::kThunderforestApiKey), QStringLiteral("old-key"), nullptr, {});
 
-    const OptionsDialog d(s, secrets);
+    OptionsDialog d(s, secrets);
+    INFO(d.inputError().value_or(QString()).toStdString());
     CHECK(d.isInputValid());
     CHECK(d.settings() == s); // unchanged round trip
     CHECK(d.thunderforestKeyEdit()->text() == QStringLiteral("old-key"));
@@ -130,6 +131,31 @@ TEST_CASE("options dialog edits a copy of the settings", "[gui][dialogs]")
               QStringLiteral("new-key"));
         CHECK(secrets.entries().value(QString(secret_keys::kOpenSkyClientSecret)) ==
               QStringLiteral("s3cret"));
+    }
+    SECTION("plane feeds: the switches and their settings")
+    {
+        CHECK(d.isInputValid());
+        d.receiverBox()->setChecked(true);
+        CHECK_FALSE(d.isInputValid()); // on, but no URL
+        d.receiverUrlEdit()->setText(QStringLiteral("ftp://192.168.1.10/"));
+        CHECK_FALSE(d.isInputValid());
+        d.receiverUrlEdit()->setText(QStringLiteral("http://192.168.1.10/dump1090"));
+        CHECK(d.isInputValid());
+        d.openSkyBox()->setChecked(true);
+        CHECK_FALSE(d.isInputValid()); // on, but no client ID
+        d.openSkyIdEdit()->setText(QStringLiteral("xx-client"));
+        CHECK(d.isInputValid());
+        d.adsbLolBox()->setChecked(true);
+        const Settings f = d.settings();
+        CHECK(f.feeds_enabled ==
+              QStringList{QStringLiteral("receiver"), QStringLiteral("adsblol"), QStringLiteral("opensky")});
+        CHECK(f.feed_url == QStringLiteral("http://192.168.1.10/dump1090"));
+        CHECK(f.opensky_client_id == QStringLiteral("xx-client"));
+        d.receiverBox()->setChecked(false);
+        CHECK(d.settings().feeds_enabled == QStringList{QStringLiteral("adsblol"), QStringLiteral("opensky")});
+        CHECK(d.settings().feed_url == QStringLiteral("http://192.168.1.10/dump1090")); // kept while off
+        d.showFeedsPage();
+        CHECK(d.tabs()->currentIndex() == 3);
     }
     SECTION("clearing a secret deletes it")
     {

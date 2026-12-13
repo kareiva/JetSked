@@ -89,6 +89,13 @@ QString AboutDialog::dataCreditsHtml()
     html += notice(kCopernicusGlo30Liability);
     html += tr("<p>Recipients are bound by the same Copernicus DEM licence terms.</p>");
 
+    html += tr("<h4>Plane feeds</h4>"
+               "<p>adsb.lol data is made available under the "
+               "<a href=\"https://opendatacommons.org/licenses/odbl/1-0/\">Open Database License (ODbL) 1.0</a> "
+               "by <a href=\"https://adsb.lol\">adsb.lol</a>.</p>"
+               "<p>OpenSky data: The OpenSky Network, "
+               "<a href=\"https://opensky-network.org\">https://opensky-network.org</a>.</p>");
+
     html += tr(
         "<h4>Maps</h4>"
         "<p>Map data © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap contributors</a>, "

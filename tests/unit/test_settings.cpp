@@ -129,6 +129,8 @@ TEST_CASE("station, map and plane settings round-trip and are validated", "[core
     s.map_provider = QStringLiteral("opentopomap");
     s.feed_url = QStringLiteral("http://192.0.2.4/dump1090");
     s.accepted_terms = {QStringLiteral("adsb.lol/1.0")};
+    s.feeds_enabled = {QStringLiteral("adsblol"), QStringLiteral("opensky")};
+    s.opensky_client_id = QStringLiteral("xx-client");
     s.planes_max_alt_m = 11'000.0;
     s.elevation_pending_area = jetsked::geo::GeoRect{
         .min_lat_deg = 50.5, .min_lon_deg = 15.25, .max_lat_deg = 59.75, .max_lon_deg = 35.0};
@@ -152,6 +154,19 @@ TEST_CASE("station, map and plane settings round-trip and are validated", "[core
     CHECK(bad->band == u"B144M");
     CHECK(bad->feed_url.isEmpty());
     CHECK(bad->planes_max_alt_m == 12'200.0);
+
+    // no feed switched on stays that way; unknown feed keys are dropped
+    jetsked::Settings off = *bad;
+    off.feeds_enabled.clear();
+    REQUIRE(off.save(file));
+    CHECK(jetsked::Settings::load(file)->feeds_enabled.isEmpty());
+    {
+        QSettings ini(file, QSettings::IniFormat);
+        ini.setValue(QStringLiteral("planes/feeds"),
+                     QStringList{QStringLiteral("opensky"), QStringLiteral("flightradar"), QStringLiteral("opensky")});
+    }
+    CHECK(jetsked::Settings::load(file)->feeds_enabled == QStringList{QStringLiteral("opensky")});
+    CHECK(jetsked::Settings().feeds_enabled.isEmpty());
     CHECK(bad->elevation_pending_area); // untouched above
 
     // a finished download is removed from the file

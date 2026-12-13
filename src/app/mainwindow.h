@@ -17,6 +17,7 @@
 #include "jetsked/planefeeds/feed_runner.h"
 
 #include <QMainWindow>
+#include <QMap>
 #include <QPointer>
 #include <QThread>
 
@@ -31,6 +32,7 @@ class QLabel;
 class QLineEdit;
 class QProgressBar;
 class QToolButton;
+class QAction;
 class QTableWidget;
 class QTimer;
 
@@ -72,14 +74,26 @@ private:
     /// (Re)open the local elevation tiles and restart the path worker on them.
     void openElevation();
     void restartPathController();
-    void restartFeed();
+    /// Stop every feed and start the switched-on ones again (Planes menu,
+    /// Options, my station moved). Their planes are merged into one cache.
+    void restartFeeds(const std::optional<QString> &opensky_secret = std::nullopt);
+    void startFeed(const QString &key, const QString &secret, std::uint64_t generation);
+    /// Switch a feed on or off from the Planes menu: asks for missing
+    /// settings and for the feed's terms first.
+    void setFeedEnabled(const QString &key, bool on);
+    /// Ask for the terms of the feeds in \p keys not accepted yet; returns
+    /// the keys whose terms are accepted (the others stay off).
+    QStringList acceptTerms(const QStringList &keys);
+    void mergeFeeds();
+    void updateFeedStatus();
+    void syncFeedActions();
+    void showOptionsAt(bool feeds_page, const QString &switch_on = {});
     void applyMapProvider(const QString &key);
 
     void showPath();
     void onPaths(const appcore::PathSet &set);
     void onPlanes(const appcore::PlaneSnapshot &snapshot);
     void refreshIdlePlanes();
-    void onFeedStatus(const planefeeds::FeedStatus &status);
 
     /// Download \p area in the background: first everything within 500 km
     /// of my station (usable at once), then the rest, nearest first. Tiles
@@ -99,7 +113,6 @@ private:
     void downloadVisibleArea();
     void showOptions();
     void runWizard();
-    void setFeedUrl();
     void showAbout();
 
     Paths m_paths;
@@ -116,7 +129,7 @@ private:
     QComboBox *m_band = nullptr;
     QActionGroup *m_provider_group = nullptr; ///< View ▸ Map
     QLabel *m_status_path = nullptr;
-    QLabel *m_status_feed = nullptr;
+    QToolButton *m_status_feed = nullptr; ///< per-feed counts; opens the feed options
     QLabel *m_status_elevation = nullptr;
     std::shared_ptr<gui::PathLayer> m_path_layer;
     std::shared_ptr<gui::PlaneLayer> m_plane_layer;
@@ -127,7 +140,22 @@ private:
     std::vector<std::unique_ptr<elevation::TileStore>> m_stores;
     std::unique_ptr<elevation::ElevationSource> m_elevation;
     std::shared_ptr<aircraft::PlaneCache> m_plane_cache;
-    std::unique_ptr<planefeeds::FeedRunner> m_feed;
+    /// One switched-on feed: its own plane cache (so switching it off removes
+    /// exactly its planes) and its worker.
+    struct FeedSlot {
+        QString key;
+        QString label;
+        QString credit; ///< attribution shown with its count
+        std::shared_ptr<aircraft::PlaneCache> cache = std::make_shared<aircraft::PlaneCache>();
+        std::unique_ptr<planefeeds::FeedRunner> runner; ///< after cache: stopped first
+        std::optional<planefeeds::FeedStatus> status;
+        QString error; ///< could not start
+    };
+    std::vector<std::unique_ptr<FeedSlot>> m_feeds;
+    std::uint64_t m_feeds_generation = 0; ///< drops keyring answers for older restarts
+    geo::GeoPoint m_feeds_centre{};
+    QMap<QString, QAction *> m_feed_actions; ///< Planes menu switches by key
+    QTimer *m_merge = nullptr;
     std::unique_ptr<appcore::PathController> m_path_controller;
     std::unique_ptr<appcore::PlaneController> m_plane_controller;
     QThread m_tile_thread;

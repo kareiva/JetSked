@@ -9,6 +9,7 @@
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
+#include <QGroupBox>
 #include <QHostAddress>
 #include <QLabel>
 #include <QLineEdit>
@@ -84,7 +85,8 @@ OptionsDialog::OptionsDialog(const Settings &settings, SecretStore &secrets, QWi
     m_tabs->addTab(elevationPage(settings), tr("&Elevation"));
     m_tabs->addTab(serverPage(settings), tr("&Server"));
     m_tabs->addTab(mapPage(), tr("&Map"));
-    m_tabs->addTab(feedsPage(), tr("&Plane Feeds"));
+    m_feeds_page = feedsPage(settings);
+    m_tabs->addTab(m_feeds_page, tr("&Plane Feeds"));
     layout->addWidget(m_tabs, 1);
 
     m_keyring_status = new QLabel(this);
@@ -104,8 +106,10 @@ OptionsDialog::OptionsDialog(const Settings &settings, SecretStore &secrets, QWi
     connect(m_buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(m_buttons);
 
-    for (const QLineEdit *e : {m_mirror, m_server_name, m_web_address})
+    for (const QLineEdit *e : {m_mirror, m_server_name, m_web_address, m_receiver_url, m_os_id})
         connect(e, &QLineEdit::textChanged, this, &OptionsDialog::updateState);
+    for (const QCheckBox *b : {m_use_receiver, m_use_adsblol, m_use_opensky})
+        connect(b, &QCheckBox::toggled, this, &OptionsDialog::updateState);
 
     loadSecret(m_tf, QString(secret_keys::kThunderforestApiKey));
     loadSecret(m_os, QString(secret_keys::kOpenSkyClientSecret));
@@ -172,16 +176,57 @@ QWidget *OptionsDialog::mapPage()
     return page;
 }
 
-QWidget *OptionsDialog::feedsPage()
+QWidget *OptionsDialog::feedsPage(const Settings &s)
 {
+    // The same switches as the Planes menu; the planes of all switched-on
+    // feeds are combined.
     auto *page = new QWidget(this);
-    auto *form = new QFormLayout(page);
-    m_os_secret = secretEdit(m_os, page);
-    form->addRow(tr("OpenSky &client secret:"), m_os_secret);
-    form->addRow(note(tr("The client secret of your OpenSky API client. It is kept in the desktop keyring, "
-                         "not in the settings file."),
-                      page));
+    auto *layout = new QVBoxLayout(page);
+    layout->addWidget(note(tr("Switch feeds on and off here or in the Planes menu. The planes of all "
+                              "switched-on feeds are shown together."),
+                           page));
+
+    auto *receiver = new QGroupBox(tr("Own receiver (readsb, dump1090, tar1090)"), page);
+    auto *rform = new QFormLayout(receiver);
+    m_use_receiver = new QCheckBox(tr("&Use"), receiver);
+    m_use_receiver->setChecked(s.feeds_enabled.contains(u"receiver"));
+    m_receiver_url = new QLineEdit(s.feed_url, receiver);
+    m_receiver_url->setPlaceholderText(QStringLiteral("http://192.168.1.10/dump1090"));
+    rform->addRow(m_use_receiver);
+    rform->addRow(tr("&URL:"), m_receiver_url);
+    layout->addWidget(receiver);
+
+    auto *lol = new QGroupBox(QStringLiteral("adsb.lol"), page);
+    auto *lform = new QFormLayout(lol);
+    m_use_adsblol = new QCheckBox(tr("U&se"), lol);
+    m_use_adsblol->setChecked(s.feeds_enabled.contains(u"adsblol"));
+    lform->addRow(m_use_adsblol);
+    lform->addRow(note(tr("Community network, data under ODbL 1.0. No account needed; JetSked asks for the "
+                          "planes around your station every 3 minutes."),
+                       lol));
+    layout->addWidget(lol);
+
+    auto *os = new QGroupBox(QStringLiteral("OpenSky"), page);
+    auto *oform = new QFormLayout(os);
+    m_use_opensky = new QCheckBox(tr("Us&e"), os);
+    m_use_opensky->setChecked(s.feeds_enabled.contains(u"opensky"));
+    m_os_id = new QLineEdit(s.opensky_client_id, os);
+    m_os_secret = secretEdit(m_os, os);
+    oform->addRow(m_use_opensky);
+    oform->addRow(tr("Client &ID:"), m_os_id);
+    oform->addRow(tr("Client &secret:"), m_os_secret);
+    oform->addRow(note(tr("An API client from your OpenSky account page (non-profit use only). The secret "
+                          "is kept in the desktop keyring, not in the settings file. JetSked asks every "
+                          "90 seconds."),
+                       os));
+    layout->addWidget(os);
+    layout->addStretch(1);
     return page;
+}
+
+void OptionsDialog::showFeedsPage()
+{
+    m_tabs->setCurrentWidget(m_feeds_page);
 }
 
 QLineEdit *OptionsDialog::secretEdit(SecretField &field, QWidget *parent)
@@ -231,6 +276,15 @@ Settings OptionsDialog::settings() const
     s.server_udp_port = static_cast<quint16>(m_udp_port->value());
     s.web_address = m_web_address->text().trimmed();
     s.web_port = static_cast<quint16>(m_web_port->value());
+    s.feed_url = m_receiver_url->text().trimmed();
+    s.opensky_client_id = m_os_id->text().trimmed();
+    s.feeds_enabled.clear();
+    if (m_use_receiver->isChecked())
+        s.feeds_enabled.push_back(QStringLiteral("receiver"));
+    if (m_use_adsblol->isChecked())
+        s.feeds_enabled.push_back(QStringLiteral("adsblol"));
+    if (m_use_opensky->isChecked())
+        s.feeds_enabled.push_back(QStringLiteral("opensky"));
     return s;
 }
 
@@ -247,6 +301,18 @@ std::optional<QString> OptionsDialog::inputError() const
         return tr("The server name must be 1 to 16 characters without spaces or quotes.");
     if (!settings_check::isWebAddress(m_web_address->text()))
         return tr("The web server address must be an IP address or localhost.");
+    const QString url = m_receiver_url->text().trimmed();
+    if (!url.isEmpty()) {
+        const QUrl u(url);
+        if (!u.isValid() || (u.scheme() != u"http" && u.scheme() != u"https") || u.host().isEmpty())
+            return tr("The receiver URL must start with http:// or https://.");
+    }
+    if (m_use_receiver->isChecked() && url.isEmpty())
+        return tr("Enter your receiver's URL, or switch the own receiver off.");
+    if (m_use_opensky->isChecked() && m_os_id->text().trimmed().isEmpty())
+        return tr("Enter your OpenSky client ID, or switch OpenSky off.");
+    if (m_os_id->text().trimmed().contains(u' '))
+        return tr("The OpenSky client ID has no spaces.");
     return std::nullopt;
 }
 

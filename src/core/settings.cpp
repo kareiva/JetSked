@@ -38,6 +38,8 @@ constexpr QLatin1StringView kBandKey{"station/band"};
 constexpr QLatin1StringView kMapProviderKey{"map/provider"};
 constexpr QLatin1StringView kFeedUrlKey{"planes/feed_url"};
 constexpr QLatin1StringView kAcceptedTermsKey{"planes/accepted_terms"};
+constexpr QLatin1StringView kFeedsKey{"planes/feeds"};
+constexpr QLatin1StringView kOpenSkyIdKey{"planes/opensky_client_id"};
 constexpr QLatin1StringView kMaxAltKey{"planes/max_alt_m"};
 
 /// "south,west,north,east" in the C locale, or nothing if malformed.
@@ -174,6 +176,18 @@ Result<Settings> Settings::load(const QString &file)
         u.isValid() && (u.scheme() == u"http" || u.scheme() == u"https") && !u.host().isEmpty())
         s.feed_url = feed;
     s.accepted_terms = ini.value(kAcceptedTermsKey).toStringList();
+    if (!ini.contains(kFeedsKey)) {
+        if (!s.feed_url.isEmpty())
+            s.feeds_enabled = {QStringLiteral("receiver")};
+    } else {
+        s.feeds_enabled.clear();
+        for (const QString &f : ini.value(kFeedsKey).toStringList())
+            if ((f == u"receiver" || f == u"adsblol" || f == u"opensky") && !s.feeds_enabled.contains(f))
+                s.feeds_enabled.push_back(f);
+    }
+    s.opensky_client_id = ini.value(kOpenSkyIdKey).toString().trimmed();
+    if (s.opensky_client_id.contains(u' ') || s.opensky_client_id.size() > 200)
+        s.opensky_client_id.clear();
     const double max_alt = ini.value(kMaxAltKey, s.planes_max_alt_m).toDouble(&ok);
     if (ok && max_alt >= 1000.0 && max_alt <= 20'000.0)
         s.planes_max_alt_m = max_alt;
@@ -212,6 +226,9 @@ Result<void> Settings::save(const QString &file) const
     ini.setValue(kMapProviderKey, map_provider);
     ini.setValue(kFeedUrlKey, feed_url);
     ini.setValue(kAcceptedTermsKey, accepted_terms);
+    // an empty list is written as "none" so that it is not read as the default
+    ini.setValue(kFeedsKey, feeds_enabled.isEmpty() ? QStringList{QStringLiteral("none")} : feeds_enabled);
+    ini.setValue(kOpenSkyIdKey, opensky_client_id);
     ini.setValue(kMaxAltKey, planes_max_alt_m);
     ini.sync();
     if (ini.status() != QSettings::NoError)
