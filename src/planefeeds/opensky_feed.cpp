@@ -44,8 +44,7 @@ PlaneCategory category(int c)
     case 5: // high vortex large (B757)
     case 6: // heavy, > 300 000 lbs
         return PlaneCategory::Heavy;
-    default:
-        return PlaneCategory::None;
+    default: return PlaneCategory::None;
     }
 }
 
@@ -68,7 +67,7 @@ Result<std::vector<PlaneReport>> parseOpenSkyStates(const QByteArray &json)
     std::vector<PlaneReport> out;
     const QJsonArray states = root.value(QLatin1StringView("states")).toArray(); // null: no planes
     out.reserve(static_cast<std::size_t>(states.size()));
-    for (const QJsonValue &v : states) {
+    for (const auto &v : states) {
         const QJsonArray s = v.toArray();
         if (s.size() < 17)
             continue;
@@ -88,7 +87,8 @@ Result<std::vector<PlaneReport>> parseOpenSkyStates(const QByteArray &json)
         r.plane.hex = s.at(0).toString().trimmed().toUpper().toStdString();
         r.plane.call = s.at(1).toString().trimmed().toUpper().toStdString();
         const auto t = num(s, 3);
-        r.plane.time = t ? std::chrono::system_clock::time_point{std::chrono::seconds{std::llround(*t)}} : now;
+        r.plane.time =
+            t ? std::chrono::system_clock::time_point{std::chrono::seconds{std::llround(*t)}} : now;
         r.plane.position = {.lat_deg = *lat, .lon_deg = *lon};
         r.plane.alt_m = *alt;
         r.plane.speed_mps = *speed;
@@ -104,8 +104,7 @@ Result<std::vector<PlaneReport>> parseOpenSkyStates(const QByteArray &json)
 OpenSkyFeed::OpenSkyFeed(QString client_id, QString client_secret, Endpoints endpoints)
     : m_client_id(std::move(client_id)), m_client_secret(std::move(client_secret)),
       m_endpoints(std::move(endpoints))
-{
-}
+{}
 
 QString OpenSkyFeed::name() const
 {

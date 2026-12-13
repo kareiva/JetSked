@@ -135,14 +135,18 @@ TEST_CASE("options dialog edits a copy of the settings", "[gui][dialogs]")
     SECTION("plane feeds: the switches and their settings")
     {
         CHECK(d.isInputValid());
+        // UX.md rule 1: missing values switch the feed off, OK stays enabled
         d.receiverBox()->setChecked(true);
-        CHECK_FALSE(d.isInputValid()); // on, but no URL
+        CHECK(d.isInputValid());
+        CHECK_FALSE(d.settings().feeds_enabled.contains(QStringLiteral("receiver")));
+        // rule 2: a malformed value blocks OK
         d.receiverUrlEdit()->setText(QStringLiteral("ftp://192.168.1.10/"));
         CHECK_FALSE(d.isInputValid());
         d.receiverUrlEdit()->setText(QStringLiteral("http://192.168.1.10/dump1090"));
         CHECK(d.isInputValid());
         d.openSkyBox()->setChecked(true);
-        CHECK_FALSE(d.isInputValid()); // on, but no client ID
+        CHECK(d.isInputValid());
+        CHECK_FALSE(d.settings().feeds_enabled.contains(QStringLiteral("opensky")));
         d.openSkyIdEdit()->setText(QStringLiteral("xx-client"));
         CHECK(d.isInputValid());
         d.adsbLolBox()->setChecked(true);
@@ -152,7 +156,8 @@ TEST_CASE("options dialog edits a copy of the settings", "[gui][dialogs]")
         CHECK(f.feed_url == QStringLiteral("http://192.168.1.10/dump1090"));
         CHECK(f.opensky_client_id == QStringLiteral("xx-client"));
         d.receiverBox()->setChecked(false);
-        CHECK(d.settings().feeds_enabled == QStringList{QStringLiteral("adsblol"), QStringLiteral("opensky")});
+        CHECK(d.settings().feeds_enabled ==
+              QStringList{QStringLiteral("adsblol"), QStringLiteral("opensky")});
         CHECK(d.settings().feed_url == QStringLiteral("http://192.168.1.10/dump1090")); // kept while off
         d.showFeedsPage();
         CHECK(d.tabs()->currentIndex() == 3);

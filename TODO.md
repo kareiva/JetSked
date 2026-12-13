@@ -40,8 +40,7 @@ milestone it blocks.
   - readsb, dump1090 and tar1090 `aircraft.json`;
   - VRS `AircraftList.json`;
   - Beast binary and AVR raw frames;
-  - the upstream AirScoutServer `planes.json`;
-  - an OpenSky `states/all` mock.
+  - the upstream AirScoutServer `planes.json`.
 
   Build each from the format docs listed in `docs/plane-feeds.md`. Never use
   recorded OpenSky, ADSBOne or airplanes.live data. An adsb.lol fixture is
@@ -154,7 +153,9 @@ Stage 2.
       (save on edit, not only on close).
 - [ ] Clearing the DX call also clears the DX locator.
 - [ ] OpenSky options: radius around my locator (smaller box = fewer
-      credits per request) and the poll interval (fewer requests a day).
+      credits per request; now fixed at 500 km) and the poll interval
+      (fewer requests a day; now 90 s).
+- [ ] **(human)** Try OpenSky with your own API client: Planes ▸ OpenSky.
 - [ ] DX history like AirScout (screenshot of V1.3.0.7): when the DX locator
       field loses focus, record call/locator/band/time in a table; picking
       a row restores it. Keep it across restarts.
@@ -166,9 +167,8 @@ live planes, elevation chart and options all work.
 - [ ] `MainWindow` follow-ups: open the horizon and station dialogs from it,
       click a plane to select/track it, Multi mode with the watch list, and
       remember the window layout.
-- [ ] Options dialog: pages for the station, map provider and own-receiver
-      URL (`Settings` has them now; the main window edits them in its tool
-      bar and menus), and the OpenSky client ID once an OpenSky feed exists.
+- [ ] Options dialog: pages for the station and map provider (`Settings`
+      has them; the main window edits them in its tool bar and menus).
 - [ ] Settings importer (`appcore/settings_import.h`, tested on hand-made
       fixtures): check it against the real samples from Stage 0, add the
       proposed `Settings` fields it fills, and run it once on first start.
@@ -194,7 +194,7 @@ Independent items:
 - [ ] `src/adsb`: port LibADSB (Mode-S replies, identification, CPR position,
       velocity), tested with the Beast/AVR fixtures.
 - [ ] One item per remaining feed, each with a fixture test: Beast/AVR TCP,
-      VRS, adsb.lol, OpenSky (mocked), FlexJSON, AirScoutServer, self-hosted
+      VRS, FlexJSON, AirScoutServer, self-hosted
       binCraft (zstd).
 - [ ] History replay, crossing history and JSON/CSV analysis export.
 - [ ] `src/signals` (`SignalDatabase.cs`) and its chart.

@@ -79,6 +79,8 @@ private:
     QLineEdit *secretEdit(SecretField &field, QWidget *parent);
     void loadSecret(SecretField &field, const QString &key);
     void updateState();
+    [[nodiscard]] bool receiverComplete() const;
+    [[nodiscard]] bool openSkyComplete() const;
     [[nodiscard]] static std::optional<QString> changed(const SecretField &field);
 
     Settings m_base;
@@ -99,6 +101,8 @@ private:
     QCheckBox *m_use_opensky = nullptr;
     QLineEdit *m_os_id = nullptr;
     QWidget *m_feeds_page = nullptr;
+    QLabel *m_receiver_note = nullptr; ///< "stays off until …" (UX.md rule 1)
+    QLabel *m_opensky_note = nullptr;
     SecretField m_tf;
     SecretField m_os;
     QLabel *m_error = nullptr;

@@ -14,8 +14,8 @@
 
 #include <chrono>
 #include <optional>
-#include <utility>
 #include <stop_token>
+#include <utility>
 
 namespace jetsked::planefeeds {
 
@@ -43,8 +43,9 @@ using HttpHeaders = QList<std::pair<QByteArray, QByteArray>>;
                                            const HttpLimits &limits = {}, const HttpHeaders &headers = {});
 
 /// POST \p body (of \p content_type) to \p url; otherwise as httpGet.
-[[nodiscard]] Result<HttpResponse> httpPost(const QUrl &url, const QByteArray &body, const QByteArray &content_type,
-                                            const std::stop_token &stop = {}, const HttpLimits &limits = {});
+[[nodiscard]] Result<HttpResponse> httpPost(const QUrl &url, const QByteArray &body,
+                                            const QByteArray &content_type, const std::stop_token &stop = {},
+                                            const HttpLimits &limits = {});
 
 /// Seconds from a Retry-After value (delta-seconds or an HTTP date relative
 /// to \p now); nullopt if unparsable.

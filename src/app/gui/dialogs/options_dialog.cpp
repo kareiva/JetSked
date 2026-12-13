@@ -194,6 +194,8 @@ QWidget *OptionsDialog::feedsPage(const Settings &s)
     m_receiver_url->setPlaceholderText(QStringLiteral("http://192.168.1.10/dump1090"));
     rform->addRow(m_use_receiver);
     rform->addRow(tr("&URL:"), m_receiver_url);
+    m_receiver_note = note(tr("The own receiver stays off until you enter its URL."), receiver);
+    rform->addRow(m_receiver_note);
     layout->addWidget(receiver);
 
     auto *lol = new QGroupBox(QStringLiteral("adsb.lol"), page);
@@ -215,6 +217,8 @@ QWidget *OptionsDialog::feedsPage(const Settings &s)
     oform->addRow(m_use_opensky);
     oform->addRow(tr("Client &ID:"), m_os_id);
     oform->addRow(tr("Client &secret:"), m_os_secret);
+    m_opensky_note = note(tr("OpenSky stays off until you enter a client ID."), os);
+    oform->addRow(m_opensky_note);
     oform->addRow(note(tr("An API client from your OpenSky account page (non-profit use only). The secret "
                           "is kept in the desktop keyring, not in the settings file. JetSked asks every "
                           "90 seconds."),
@@ -278,12 +282,13 @@ Settings OptionsDialog::settings() const
     s.web_port = static_cast<quint16>(m_web_port->value());
     s.feed_url = m_receiver_url->text().trimmed();
     s.opensky_client_id = m_os_id->text().trimmed();
+    // an incomplete feed is saved switched off (UX.md rule 1)
     s.feeds_enabled.clear();
-    if (m_use_receiver->isChecked())
+    if (m_use_receiver->isChecked() && receiverComplete())
         s.feeds_enabled.push_back(QStringLiteral("receiver"));
     if (m_use_adsblol->isChecked())
         s.feeds_enabled.push_back(QStringLiteral("adsblol"));
-    if (m_use_opensky->isChecked())
+    if (m_use_opensky->isChecked() && openSkyComplete())
         s.feeds_enabled.push_back(QStringLiteral("opensky"));
     return s;
 }
@@ -307,17 +312,25 @@ std::optional<QString> OptionsDialog::inputError() const
         if (!u.isValid() || (u.scheme() != u"http" && u.scheme() != u"https") || u.host().isEmpty())
             return tr("The receiver URL must start with http:// or https://.");
     }
-    if (m_use_receiver->isChecked() && url.isEmpty())
-        return tr("Enter your receiver's URL, or switch the own receiver off.");
-    if (m_use_opensky->isChecked() && m_os_id->text().trimmed().isEmpty())
-        return tr("Enter your OpenSky client ID, or switch OpenSky off.");
     if (m_os_id->text().trimmed().contains(u' '))
         return tr("The OpenSky client ID has no spaces.");
     return std::nullopt;
 }
 
+bool OptionsDialog::receiverComplete() const
+{
+    return !m_receiver_url->text().trimmed().isEmpty();
+}
+
+bool OptionsDialog::openSkyComplete() const
+{
+    return !m_os_id->text().trimmed().isEmpty();
+}
+
 void OptionsDialog::updateState()
 {
+    m_receiver_note->setVisible(m_use_receiver->isChecked() && !receiverComplete());
+    m_opensky_note->setVisible(m_use_opensky->isChecked() && !openSkyComplete());
     const auto error = inputError();
     m_error->setText(error.value_or(QString()));
     m_buttons->button(QDialogButtonBox::Ok)->setEnabled(!error);

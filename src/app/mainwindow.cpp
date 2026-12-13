@@ -60,7 +60,7 @@ namespace el = elevation;
 using Clock = std::chrono::system_clock;
 
 constexpr std::chrono::seconds kFeedInterval{5};
-constexpr double kFeedRadiusKm = 500.0;              ///< planes asked for around the station
+constexpr double kFeedRadiusKm = 500.0; ///< planes asked for around the station
 constexpr std::chrono::minutes kPlaneTtl{5};
 constexpr double kNearRadiusKm = 500.0; ///< downloaded first, around my station
 constexpr double kClickRadiusPx = 16.0; ///< a click this close to a plane selects it
@@ -469,7 +469,8 @@ std::unique_ptr<planefeeds::IPlaneFeed> feedPrototype(const QString &key)
 
 QString feedKeyOf(const gui::FeedDescriptor &d)
 {
-    for (const QString &key : {QStringLiteral("receiver"), QStringLiteral("adsblol"), QStringLiteral("opensky")})
+    for (const QString &key :
+         {QStringLiteral("receiver"), QStringLiteral("adsblol"), QStringLiteral("opensky")})
         if (feedPrototype(key)->name() == d.name)
             return key;
     return {};
@@ -487,14 +488,15 @@ void MainWindow::restartFeeds(const std::optional<QString> &opensky_secret)
     for (const QString &key : std::as_const(m_settings.feeds_enabled)) {
         if (key == u"opensky" && !opensky_secret) {
             // the secret comes from the keyring, asynchronously
-            m_secrets->read(QString(gui::secret_keys::kOpenSkyClientSecret), this,
-                            [this, generation](const std::optional<QString> &secret, const QString & /*error*/) {
-                                if (generation == m_feeds_generation)
-                                    startFeed(QStringLiteral("opensky"), secret.value_or(QString()), generation);
-                            });
+            m_secrets->read(
+                QString(gui::secret_keys::kOpenSkyClientSecret), this,
+                [this, generation](const std::optional<QString> &secret, const QString & /*error*/) {
+                    if (generation == m_feeds_generation)
+                        startFeed(QStringLiteral("opensky"), secret.value_or(QString()), generation);
+                });
             continue;
         }
-        startFeed(key, key == u"opensky" ? *opensky_secret : QString(), generation);
+        startFeed(key, key == u"opensky" ? opensky_secret.value_or(QString()) : QString(), generation);
     }
     syncFeedActions();
     updateFeedStatus();
@@ -505,7 +507,7 @@ void MainWindow::startFeed(const QString &key, const QString &secret, std::uint6
     auto slot = std::make_unique<FeedSlot>();
     slot->key = key;
     std::unique_ptr<planefeeds::IPlaneFeed> feed;
-    std::chrono::seconds every = kFeedInterval;
+    const std::chrono::seconds every = kFeedInterval;
     if (key == u"receiver") {
         slot->label = tr("Own receiver");
         if (m_settings.feed_url.isEmpty())
@@ -527,28 +529,30 @@ void MainWindow::startFeed(const QString &key, const QString &secret, std::uint6
         return;
     }
     if (feed) {
-        const bool accepted = !gui::needsAcceptance(gui::FeedDescriptor::from(*feed), m_settings.accepted_terms);
+        const bool accepted =
+            !gui::needsAcceptance(gui::FeedDescriptor::from(*feed), m_settings.accepted_terms);
         slot->runner = std::make_unique<planefeeds::FeedRunner>(std::move(feed), *slot->cache);
         const planefeeds::FeedArgs args{.area = elevation::boxAround(m_feeds_centre, kFeedRadiusKm),
                                         .my = m_feeds_centre,
                                         .min_alt_m = 0.0,
                                         .max_alt_m = aircraft::kMaxAltitudeM};
         const QPointer<MainWindow> self(this);
-        auto r = slot->runner->start(args, every, accepted, [self, key, generation](const planefeeds::FeedStatus &st) {
-            // called on the feed thread
-            QMetaObject::invokeMethod(
-                qApp,
-                [self, key, generation, st] {
-                    if (!self || generation != self->m_feeds_generation)
-                        return;
-                    for (const auto &f : self->m_feeds)
-                        if (f->key == key)
-                            f->status = st;
-                    self->mergeFeeds();
-                    self->updateFeedStatus();
-                },
-                Qt::QueuedConnection);
-        });
+        auto r = slot->runner->start(args, every, accepted,
+                                     [self, key, generation](const planefeeds::FeedStatus &st) {
+                                         // called on the feed thread
+                                         QMetaObject::invokeMethod(
+                                             qApp,
+                                             [self, key, generation, st] {
+                                                 if (!self || generation != self->m_feeds_generation)
+                                                     return;
+                                                 for (const auto &f : self->m_feeds)
+                                                     if (f->key == key)
+                                                         f->status = st;
+                                                 self->mergeFeeds();
+                                                 self->updateFeedStatus();
+                                             },
+                                             Qt::QueuedConnection);
+                                     });
         if (!r) {
             slot->error = r.error().message;
             slot->runner.reset();
@@ -1043,7 +1047,8 @@ void MainWindow::firstRunIfNeeded()
 void MainWindow::runWizard()
 {
     std::vector<gui::FeedDescriptor> feeds;
-    for (const QString &key : {QStringLiteral("receiver"), QStringLiteral("adsblol"), QStringLiteral("opensky")})
+    for (const QString &key :
+         {QStringLiteral("receiver"), QStringLiteral("adsblol"), QStringLiteral("opensky")})
         feeds.push_back(gui::FeedDescriptor::from(*feedPrototype(key)));
     gui::FirstRunWizard wizard(m_settings, feeds, m_settings.accepted_terms, this);
     if (wizard.exec() != QDialog::Accepted)

@@ -10,8 +10,6 @@
 #include "jetsked/planefeeds/feed_runner.h"
 #include "jetsked/planefeeds/opensky_feed.h"
 
-#include "mock_http_server.h"
-
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -19,6 +17,8 @@
 #include <QUrlQuery>
 
 #include <filesystem>
+
+#include "mock_http_server.h"
 
 using namespace jetsked;
 using namespace jetsked::planefeeds;
@@ -34,16 +34,17 @@ QByteArray fixture(const char *name)
 }
 
 // hand-made state vectors: one cruising, one on the ground, one without a position
-const QByteArray kStates = R"({"time":1800000000,"states":[
+constexpr const char *kStates = R"({"time":1800000000,"states":[
  ["4ca1f3","XXA101  ","Ireland",1799999998,1799999999,25.30,54.70,10972.8,false,230.5,271.0,-1.3,null,11200.0,"1000",false,0,4],
  ["4ca1f4","XXA102  ","Ireland",1799999998,1799999999,25.10,54.60,null,true,5.0,90.0,null,null,null,"1000",false,0,0],
  ["4ca1f5","XXA103  ","Ireland",null,1799999999,null,null,9000.0,false,200.0,10.0,0.0,null,9100.0,"1000",false,0,6]
 ]})";
 
-const FeedArgs kArgs{.area = {.min_lat_deg = 50.2, .min_lon_deg = 17.4, .max_lat_deg = 59.2, .max_lon_deg = 33.2},
-                     .my = {.lat_deg = 54.7, .lon_deg = 25.3},
-                     .min_alt_m = 0.0,
-                     .max_alt_m = 15'000.0};
+const FeedArgs kArgs{
+    .area = {.min_lat_deg = 50.2, .min_lon_deg = 17.4, .max_lat_deg = 59.2, .max_lon_deg = 33.2},
+    .my = {.lat_deg = 54.7, .lon_deg = 25.3},
+    .min_alt_m = 0.0,
+    .max_alt_m = 15'000.0};
 
 } // namespace
 
@@ -54,12 +55,13 @@ TEST_CASE("adsb.lol asks for a circle around the area", "[feeds][adsblol]")
     CHECK(url.host() == u"api.adsb.lol");
     CHECK(url.path().startsWith(u"/v2/point/54.7000/25.3000/"));
     CHECK(url.path().endsWith(u"/250")); // a 500 km box needs more than 250 NM: capped
-    const FeedArgs small{.area = {.min_lat_deg = 54.5, .min_lon_deg = 25.0, .max_lat_deg = 54.9, .max_lon_deg = 25.6},
-                         .my = {},
-                         .min_alt_m = 0.0,
-                         .max_alt_m = 15'000.0};
+    const FeedArgs small{
+        .area = {.min_lat_deg = 54.5, .min_lon_deg = 25.0, .max_lat_deg = 54.9, .max_lon_deg = 25.6},
+        .my = {},
+        .min_alt_m = 0.0,
+        .max_alt_m = 15'000.0};
     CHECK(feed.pointUrl(small).path().endsWith(u"/25")); // at least 25 NM
-    CHECK_FALSE(feed.disclaimer().isEmpty());           // ODbL: shown before first use
+    CHECK_FALSE(feed.disclaimer().isEmpty());            // ODbL: shown before first use
     CHECK(feed.minimumInterval() >= std::chrono::seconds{180});
 }
 
@@ -101,12 +103,12 @@ TEST_CASE("OpenSky logs in with the client credentials and reuses the token", "[
     test::MockHttpServer server;
     REQUIRE(server.isListening());
     server.set("/token", R"({"access_token":"tok-1","expires_in":1800,"token_type":"Bearer"})");
-    server.set("/api/states/all", kStates);
+    server.set("/api/states/all", QByteArray(kStates));
     const OpenSkyEndpoints ep{.token = server.url(QStringLiteral("token")),
                               .api = server.url(QStringLiteral("api/"))};
     aircraft::PlaneCache cache;
-    FeedRunner runner(std::make_unique<OpenSkyFeed>(QStringLiteral("xx-client"), QStringLiteral("s3cr&t"), ep),
-                      cache);
+    FeedRunner runner(
+        std::make_unique<OpenSkyFeed>(QStringLiteral("xx-client"), QStringLiteral("s3cr&t"), ep), cache);
     const FeedStatus s = runner.pollOnce(kArgs);
     CHECK(s.error.isEmpty());
     CHECK(s.accepted == 1);

@@ -162,8 +162,9 @@ TEST_CASE("station, map and plane settings round-trip and are validated", "[core
     CHECK(jetsked::Settings::load(file)->feeds_enabled.isEmpty());
     {
         QSettings ini(file, QSettings::IniFormat);
-        ini.setValue(QStringLiteral("planes/feeds"),
-                     QStringList{QStringLiteral("opensky"), QStringLiteral("flightradar"), QStringLiteral("opensky")});
+        ini.setValue(
+            QStringLiteral("planes/feeds"),
+            QStringList{QStringLiteral("opensky"), QStringLiteral("flightradar"), QStringLiteral("opensky")});
     }
     CHECK(jetsked::Settings::load(file)->feeds_enabled == QStringList{QStringLiteral("opensky")});
     CHECK(jetsked::Settings().feeds_enabled.isEmpty());

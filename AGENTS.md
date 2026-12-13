@@ -489,6 +489,7 @@ unbuilt; see `docs/privacy.md`.
     upstream server;
   - `docs/plane-feeds.md`, `docs/map-providers.md`, `docs/privacy.md`;
   - `docs/toolchain.md`;
+  - `UX.md`: binding rules for every window, dialog and menu;
   - `THIRD_PARTY.md`.
 
   A doc marked "pending maintainer approval" is a proposal, not a rule.
