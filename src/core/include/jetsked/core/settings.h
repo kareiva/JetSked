@@ -35,6 +35,19 @@ struct Settings {
     /// (upstream Path_BestCaseElevation, default on).
     bool best_case_elevation = true;
 
+    /// [server] name: the station name this server answers to in Win-Test
+    /// UDP frames (upstream Server_Name). 1–16 printable ASCII characters
+    /// without spaces or quotes; anything else falls back to the default.
+    QString server_name = QStringLiteral("AS");
+    /// [server] udp_port: Win-Test UDP port, listened on and broadcast to
+    /// (upstream Server_Port).
+    quint16 server_udp_port = 9872;
+    /// [server] web_address: address the built-in web server binds to.
+    /// Upstream bound to every interface ("+"); JetSked defaults to loopback.
+    QString web_address = QStringLiteral("127.0.0.1");
+    /// [server] web_port (upstream Webserver_Port).
+    quint16 web_port = 9880;
+
     /// Reads `file`. A missing file yields defaults. Fails on unreadable files
     /// or a newer, unknown schema version.
     [[nodiscard]] static Result<Settings> load(const QString &file);

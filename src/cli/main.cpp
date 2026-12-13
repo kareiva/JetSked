@@ -30,7 +30,7 @@ int main(int argc, char *argv[])
     parser.addOption(pathsOption);
     parser.addPositionalArgument(
         QStringLiteral("command"),
-        QStringLiteral("loc, qrb, elevation, path, horizon, station, nearest, aircraft; later: server."));
+        QStringLiteral("loc, qrb, elevation, path, horizon, station, nearest, aircraft, server."));
     parser.addPositionalArgument(QStringLiteral("args"), QStringLiteral("Arguments of the command."),
                                  QStringLiteral("[args...]"));
     // Negative coordinates ("loc -33.9 151.2") must not be taken for options.
@@ -73,10 +73,8 @@ int main(int argc, char *argv[])
             return jetsked::cli::runStation(args, out, err);
         if (command == u"aircraft")
             return jetsked::cli::runAircraft(args, out, err);
-        if (command == u"server") {
-            QTextStream(stderr) << "jetsked-cli: 'server' is not implemented yet\n";
-            return 3;
-        }
+        if (command == u"server")
+            return jetsked::cli::runServer(args, out, err);
         QTextStream(stderr) << "jetsked-cli: unknown command '" << command << "'\n";
         return 2;
     }

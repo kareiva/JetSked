@@ -63,6 +63,20 @@ Before shipping:
 - Prefer Debian- or Fedora-packaged copies of jQuery, Leaflet and Chart.js
   where they exist.
 
+Shipped in `share/jetsked/wwwroot/` (2026-12-13), versions checked against the
+file headers: only the files `dist/index.html` loads (no source maps, no
+demo pages, no `css/examples*`, no favicons or CoreUI logo, no brand or flag
+icons, no CoreUI icon fonts or CSS: only `svg/free.svg`), Leaflet's own
+images (`layers*.png`, `marker-icon*.png`, `marker-shadow.png`; the coloured
+`marker-icon-*-<colour>.png` variants are not Leaflet's, are unused and are
+not shipped). Upstream's aircraft and marker PNGs are replaced by JetSked SVGs
+(`resources/icons/`). The vendor files are byte-identical copies; DL2ALF's
+`airscout.*` files are renamed `jetsked.*` and marked as modified.
+Licence texts: `share/jetsked/wwwroot/LICENSES/` (MIT, BSD-2-Clause,
+CC-BY-4.0 notice, GPL-3.0). Still to check: the copyright lines of
+leaflet-tooltip-layout (no year in the file) and SimpleBar (the file names
+Adrien Denat and Jonathan Nicol, no year) against their repositories.
+
 ## Data
 
 See `docs/data-sources.md` (elevation, aircraft, airports),

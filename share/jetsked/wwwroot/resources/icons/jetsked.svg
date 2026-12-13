@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Copyright (C) 2026 The JetSked contributors -->
+<!-- Placeholder icon drawn for JetSked: two stations, a path, and an aircraft reflecting it. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect x="4" y="4" width="120" height="120" rx="24" fill="#1d3557"/>
+  <path d="M20 100 L64 40 L108 100" fill="none" stroke="#a8dadc" stroke-width="4" stroke-dasharray="8 6"/>
+  <rect x="14" y="96" width="12" height="16" rx="2" fill="#f1faee"/>
+  <rect x="102" y="96" width="12" height="16" rx="2" fill="#f1faee"/>
+  <path d="M64 28 l4 10 h14 l2 4 h-16 l-2 8 h4 l1 3 h-14 l1 -3 h4 l-2 -8 h-16 l2 -4 h14 z" fill="#e63946"/>
+</svg>

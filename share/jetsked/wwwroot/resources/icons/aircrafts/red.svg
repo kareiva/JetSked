@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Copyright (C) 2026 The JetSked contributors -->
+<!-- JetSked aircraft marker, nose up (the map rotates it to the track). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <path d="M12 1 L13.4 8.5 L22 13 L22 15 L13.4 12.5 L13 19 L16 21.5 L16 23 L12 22 L8 23 L8 21.5 L11 19 L10.6 12.5 L2 15 L2 13 L10.6 8.5 Z" fill="#d62828" stroke="#ffffff" stroke-width="0.8" stroke-linejoin="round"/>
+</svg>

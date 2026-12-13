@@ -135,20 +135,18 @@ Exit: a simulator test passes byte-exact ASSETPATH → ASNEAREST, and the JSON
 endpoints match the recorded shapes. The frame codec can start right after
 Stage 2.
 
-- [ ] `net/wintest/message`: port `WinTest/WinTest.cs` framing and checksum;
-      robust against short or malformed frames. Byte-exact tests.
-- [ ] `WinTestServer` (`QUdpSocket` in a worker): move the dispatch logic out of
-      `MapDlg.cs` (~7071–7838) into `net/wintest/dispatcher`. Test with a
-      `WinTestSimulator`-style harness.
-- [ ] `net/web/web_server` (`QHttpServer`): serve `wwwroot`, bind to
-      `127.0.0.1` by default, accept query keys in any case.
-- [ ] One item per endpoint group, each with a JSON-shape test against the
-      recorded samples (version, bands, bandvalues, aircraftcategories,
-      location, qrv, elevationpath, propagationpath, nearestplanes, airports,
-      planes/AircraftList, planefeedsettings, settings). `settings` and
-      `planefeedsettings` blank every secret field (D6).
-- [ ] Copy the cleared parts of upstream `wwwroot` into `share/jetsked/wwwroot`
-      per the `THIRD_PARTY.md` audit.
+- [ ] **(human)** Capture the upstream web server samples listed in
+      `docs/golden-requests.md` G7 into `tests/data/web/upstream/`; then
+      compare `tests/unit/test_web_server.cpp`'s shapes against them (the
+      tests currently check shapes written from `Webserver.cs`).
+- [ ] Web UI (`share/jetsked/wwwroot`): it reads the plane feed's URL from
+      `/planefeedsettings.json` and polls it from the browser as VRS JSONP;
+      point it at the server's own `/AircraftList.json` instead (needs JSONP
+      `callback=` support there).
+- [ ] **(human)** Try `jetsked-cli server --feed readsb=URL` with a real
+      Win-Test or wtKST on the LAN (ASSETPATH → ASNEAREST, watch list). The
+      byte format is tested against hand-computed frames, not yet against a
+      real client.
 
 ## Stage 8 — Maps (part of Milestone 6; can start any time)
 

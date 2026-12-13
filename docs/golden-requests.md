@@ -58,3 +58,37 @@ doubles with the `"R"` round-trip format and the invariant culture.
 - **G6 (Stage 6):** `GetNearestPlanes` on a hand-made list of 12 planes around
   the KO24pq ↔ JO62qm path (all with `Time = at`, plus 2 at `at − 60 s`),
   maxradius 0, maxdist 30, maxalt 12200, maxdelta 1000.
+
+## G7 — Web server JSON shapes → `tests/data/web/upstream/*.json`
+
+For comparing JetSked's built-in web server with upstream (`AirScout/Webserver.cs`,
+Stage 7). Run AirScout V1.4.5.1 under Mono with the web server on port 9880,
+the band set to 144M, best-case elevation off, the elevation model SRTM3,
+plane feed 1 set to any feed, and two stations in the station database:
+`XX1AA` at JO50VS (432M QRV: antenna 25 m) and `XX2BB` at JN59. Save each
+response body verbatim (it is indented Newtonsoft.Json; keep it as is) as
+`<endpoint>[-<case>].json`, and note the HTTP status and `Content-Type`:
+
+- `/version.json`, `/bands.json`, `/bandvalues.json`,
+  `/aircraftcategories.json`, `/airports.json` (first 3 entries are enough).
+- `/settings.json` — **blank every password, API key and the Thunderforest
+  key before committing** (JetSked never serves them, D6); the comparison is of
+  key names and value types only.
+- `/planefeedsettings.json` (blank secrets as above).
+- `/location.json?call=XX1AA`, `?call=XX1AA&loc=ALL`,
+  `?call=XX9ZZ&loc=JN59`, `?call=XX9ZZ` (upstream sends nothing: record that),
+  `?call=X`, `?call=XX1AA&bestcaseelevation=maybe`.
+- `/qrv.json?call=XX1AA&loc=JO50VS&band=432M`, `&band=ALL`, `&band=144M`, `&band=7M`.
+- `/elevationpath.json?mycall=XX1AA&mylat=50.77&mylon=11.79&dxcall=XX2BB&dxloc=JN59`
+  and `?mycall=XX1AA&myloc=JO50VS&dxcall=XX2BB&dxloc=JN59`.
+- `/propagationpath.json?mycall=XX1AA&myloc=JO50VS&dxcall=XX2BB&dxloc=JN59`
+  (with and without `&band=432M`; upstream ignores it, D42).
+- `/nearestplanes.json?mycall=XX1AA&myloc=JO50VS&dxcall=XX2BB&dxloc=JN59&band=144M`
+  while at least one plane is near the path (one element is enough).
+- `/planes.json` and, with the VRS feed running, `/AircraftList.json` (one or
+  two planes are enough; shorten the lists).
+
+JetSked differs on purpose where D40–D43 say so. Known representational
+differences that the comparison should ignore: Newtonsoft writes whole doubles
+as `10.0` and Qt as `10`, the key order and indentation differ, and
+`LastUpdated` of a computed path is the time of the request.

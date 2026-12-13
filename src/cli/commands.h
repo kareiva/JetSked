@@ -53,4 +53,7 @@ int runStation(const QStringList &args, QTextStream &out, QTextStream &err);
 /// `aircraft fetch-tar1090db [--url URL]`: the opt-in tar1090-db download.
 int runAircraft(const QStringList &args, QTextStream &out, QTextStream &err);
 
+/// jetsked-cli server: Win-Test UDP server mode.
+int runServer(const QStringList &args, QTextStream &out, QTextStream &err);
+
 } // namespace jetsked::cli

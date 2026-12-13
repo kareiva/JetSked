@@ -79,3 +79,38 @@ TEST_CASE("elevation settings are validated on load", "[core][settings]")
     REQUIRE(custom.save(file).has_value());
     CHECK(Settings::load(file).value() == custom);
 }
+
+TEST_CASE("server settings keep upstream's defaults and are validated", "[core][settings]")
+{
+    const Settings d;
+    CHECK(d.server_name == u"AS");
+    CHECK(d.server_udp_port == 9872);
+    CHECK(d.web_address == u"127.0.0.1"); // upstream bound to every interface
+    CHECK(d.web_port == 9880);
+
+    const QTemporaryDir tmp;
+    const QString file = tmp.filePath("jetsked.ini");
+    const auto load = [&](const char *ini) {
+        QFile f(file);
+        REQUIRE(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        f.write(ini);
+        f.close();
+        return Settings::load(file).value();
+    };
+    Settings s = load("[server]\nname=AS2\nudp_port=9873\nweb_address=0.0.0.0\nweb_port=8080\n");
+    CHECK(s.server_name == u"AS2");
+    CHECK(s.server_udp_port == 9873);
+    CHECK(s.web_address == u"0.0.0.0");
+    CHECK(s.web_port == 8080);
+
+    s = load("[server]\nname=\"A S\"\nudp_port=70000\nweb_port=0\n");
+    CHECK(s.server_name == u"AS");
+    CHECK(s.server_udp_port == 9872);
+    CHECK(s.web_port == 9880);
+
+    Settings custom;
+    custom.server_name = QStringLiteral("JS");
+    custom.web_port = 9999;
+    REQUIRE(custom.save(file).has_value());
+    CHECK(Settings::load(file).value() == custom);
+}

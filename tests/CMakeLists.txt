@@ -33,6 +33,9 @@ add_executable(jetsked_tests
     unit/test_plane_checker.cpp
     unit/test_position_db.cpp
     unit/test_readsb_feed.cpp
+    unit/test_wintest_message.cpp
+    unit/test_wintest_dispatcher.cpp
+    unit/test_nearest_service.cpp
     unit/test_propagation_cache.cpp
     unit/test_propagation_horizon.cpp
     unit/test_propagation_math.cpp
@@ -42,6 +45,8 @@ add_executable(jetsked_tests
     unit/test_units.cpp
     unit/test_worker.cpp
     main.cpp)
+include(${CMAKE_CURRENT_SOURCE_DIR}/web_tests.cmake)
+
 target_link_libraries(jetsked_tests PRIVATE
     jetsked_testsupport
     JetSked::core JetSked::elevation JetSked::stations JetSked::aircraft
@@ -167,3 +172,19 @@ add_test(NAME cli.aircraft.usage COMMAND jetsked-cli aircraft)
 set_tests_properties(cli.aircraft.usage PROPERTIES
     ENVIRONMENT "JETSKED_HOME=${_aircraft_home}"
     PASS_REGULAR_EXPRESSION "usage: jetsked-cli aircraft")
+
+add_test(NAME cli.server.usage COMMAND jetsked-cli server --bogus)
+set_tests_properties(cli.server.usage PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_cli_home}" PASS_REGULAR_EXPRESSION "usage: jetsked-cli server")
+add_test(NAME cli.server.badfeed COMMAND jetsked-cli server --feed opensky=https://example.invalid/)
+set_tests_properties(cli.server.badfeed PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_cli_home}" PASS_REGULAR_EXPRESSION "unsupported feed")
+
+# The cli.* tests share test homes and create databases in them; running two
+# at once races on the first migration. Serialise them.
+get_property(_jetsked_all_tests DIRECTORY PROPERTY TESTS)
+foreach(_t IN LISTS _jetsked_all_tests)
+    if(_t MATCHES "^cli\\.")
+        set_tests_properties(${_t} PROPERTIES RESOURCE_LOCK jetsked_cli_home)
+    endif()
+endforeach()

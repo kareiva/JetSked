@@ -1,0 +1,12 @@
+CoreUI Icons Free 2.1.0 (dist/vendors/@coreui/icons/svg/free.svg)
+
+Icons: CoreUI Icons Free, Copyright (c) 2020 creativeLabs Łukasz Holeczek,
+https://coreui.io/icons
+
+The icons are licensed under the Creative Commons Attribution 4.0
+International licence (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+Full legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+
+JetSked ships the icon sprite unmodified. The CoreUI Icons code and CSS are
+MIT-licensed and their fonts OFL-1.1; JetSked ships neither.
