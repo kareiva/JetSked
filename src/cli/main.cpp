@@ -29,7 +29,7 @@ int main(int argc, char *argv[])
         QStringLiteral("paths"), QStringLiteral("Print the config, data, cache and state directories."));
     parser.addOption(pathsOption);
     parser.addPositionalArgument(QStringLiteral("command"),
-                                 QStringLiteral("loc, qrb, elevation; later: path, horizon, server."));
+                                 QStringLiteral("loc, qrb, elevation, path, horizon; later: server."));
     parser.addPositionalArgument(QStringLiteral("args"), QStringLiteral("Arguments of the command."),
                                  QStringLiteral("[args...]"));
     // Negative coordinates ("loc -33.9 151.2") must not be taken for options.
@@ -62,8 +62,12 @@ int main(int argc, char *argv[])
         if (command == u"elevation")
             return jetsked::cli::runElevation(args, out, err);
         // Further subcommands arrive with their milestones (TODO.md).
-        if (command == u"path" || command == u"horizon" || command == u"server") {
-            QTextStream(stderr) << "jetsked-cli: '" << command << "' is not implemented yet\n";
+        if (command == u"path")
+            return jetsked::cli::runPath(args, out, err);
+        if (command == u"horizon")
+            return jetsked::cli::runHorizon(args, out, err);
+        if (command == u"server") {
+            QTextStream(stderr) << "jetsked-cli: 'server' is not implemented yet\n";
             return 3;
         }
         QTextStream(stderr) << "jetsked-cli: unknown command '" << command << "'\n";

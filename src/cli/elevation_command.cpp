@@ -22,21 +22,12 @@
 #include <vector>
 
 #include "commands.h"
+#include "elevation_context.h"
 
 namespace jetsked::cli {
 
-namespace {
-
 namespace el = jetsked::elevation;
 
-struct Common {
-    Settings settings;
-    std::filesystem::path root; ///< .../jetsked/elevation
-    el::Model model = el::Model::Glo90;
-    QStringList rest; ///< arguments left after the shared options
-};
-
-/// Parse --model and --mirror and load the settings. nullopt: an error was printed.
 std::optional<Common> common(const QStringList &args, QTextStream &err)
 {
     const Paths paths = Paths::resolve();
@@ -79,6 +70,8 @@ std::optional<double> number(const QString &s)
     return ok ? std::optional(v) : std::nullopt;
 }
 
+namespace {
+
 int fetch(const Common &c, QTextStream &out, QTextStream &err)
 {
     if (c.rest.size() != 2 || c.rest[0] != u"--bbox") {
@@ -118,12 +111,7 @@ int fetch(const Common &c, QTextStream &out, QTextStream &err)
     return r->failures.empty() ? kExitOk : kExitData;
 }
 
-/// The stores of the selected model and its fallback, read from the local
-/// manifests. nullopt: the selected model has no data yet (an error was printed).
-struct Sources {
-    std::vector<std::unique_ptr<el::TileStore>> stores;
-    std::unique_ptr<el::ElevationSource> source;
-};
+} // namespace
 
 std::optional<Sources> openSources(const Common &c, QTextStream &err)
 {
@@ -154,6 +142,8 @@ std::optional<Sources> openSources(const Common &c, QTextStream &err)
     out.source = std::make_unique<el::ElevationSource>(ptrs);
     return out;
 }
+
+namespace {
 
 int at(const Common &c, QTextStream &out, QTextStream &err)
 {

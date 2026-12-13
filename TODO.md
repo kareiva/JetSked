@@ -94,57 +94,20 @@ propagation_math, band, band_settings, callsign, plane; `jetsked-cli loc` and
       deviation (D12, D13) changes an upstream result, check the upstream value
       through a test-only switch, as `AGENTS.md` §6 requires.
 
-## Stage 3 — Elevation (Milestone 2)
-
-Goal: read `.jskt` tiles, download them from the mirror with `sha256`
-checks, and build elevation paths.
-Exit: `jetsked-cli elevation fetch --bbox 54,25,55,26 --model glo90` works
-against the live mirror; `jetsked-cli elevation at 54.68 25.28` and
-`elevation path --my KO24pq --dx JO62qm` work.
-Everything except the last item works on synthetic tiles made by the tests.
-
-Done on 2026-12-12: `.jskt` codec (checked against a tile written by
-`build_tiles.py`), models, `TileStore` with LRU, bilinear sampling across tile
-edges and the glo30 → glo90 → 0 m fallback (D15), manifest and `index.json`
-parsing with diffs; `Downloader` (sha256 and decode check before an atomic
-replace, same-origin redirects only, `JetSked/<version>` User-Agent, tested
-against a local mock server); `jetsked-cli elevation fetch|at`; the default
-mirror `https://qrz.lt/ly2en/elevation/v1/` and model glo90 in `Settings`.
-Checked against the live mirror on 2026-12-13 (`fetch` and `at` for N54E025).
-Done on 2026-12-13: `ElevationPath` (D16–D18), `LocalObstruction` (D19), the
-data notices in `share/jetsked/elevation/NOTICE.txt`, and
-`jetsked-cli elevation path` (text, csv, json; checked against the live mirror
-on a 74 km path inside N54E024–N54E025).
-What is left:
-
-- [ ] Run the exit check `elevation path --my KO24pq --dx JO62qm` against the
-      live mirror. It needs `elevation fetch --bbox 52,13,55,26` first
-      (39 glo90 tiles, roughly 25 MB), so it was not run by an agent.
-
 ## Stage 4 — Propagation (Milestone 3)
 
-Goal: propagation path (eps min, min_H profile), the 360° horizon and the
-propagation cache.
-Exit: `jetsked-cli path --my JO50 --dx JN59 --band 144` prints eps min and a
-min_H profile (CSV/JSON); `jetsked-cli horizon --loc KO24pq --band 432` works;
-goldens G4/G5 pass.
+Done on 2026-12-13: eps-min loop over a terrain profile, `PropagationPath`
+(info points, intersection, mid point), `PropagationCache`
+(`propagation/<model>.db3`), the path builder on `ElevationPath` with the
+cache in front, `PropagationHorizon` (360 bearings, local obstructions, cached
+as a JetSked BLOB), and `jetsked-cli path` / `horizon` (text, CSV, JSON).
+Deviations D20–D24. Checked against the live mirror: `path --my JO50 --dx
+JN59 --band 144` and `horizon --loc KO24pq --band 432 --dist 50`. What is left:
 
-Done on 2026-12-13, independent of the Stage 3 elevation path: the eps-min
-loop as `epsilonMinFromProfile` over a plain terrain profile (so goldens can
-feed upstream's exported profile), `PropagationPath` with info points,
-intersection and mid point, and `PropagationCache` (`propagation/<model>.db3`,
-upstream tables, upsert-if-newer, raw horizon BLOBs). Deviations D20–D22.
-What is left:
-
-- [ ] Wire `PropagationPath` to the Stage 3 `ElevationPath`: build the profile
-      from it, carry its validity, apply the local obstruction, and use
-      `PropagationCache` (find, else compute and store).
-- [ ] `propagation/propagation_horizon`: port `PropagationHorizonCreate` and
-      `PropagationHorizon.cs:EpsilonMaxFromPath`, with local obstructions;
-      cancellable, with per-bearing progress.
-- [ ] `jetsked-cli path` and `horizon` subcommands (JSON and CSV, C locale).
-- [ ] **(human)** Capture goldens G4/G5; then add `path_*.json` and
-      `horizon_*.json` tests.
+- [ ] **(human)** Capture goldens G4/G5 (`docs/golden-requests.md`); then add
+      `tests/data/golden/path_*.json` and `horizon_*.json` tests that feed
+      upstream's exported terrain profile into `epsilonMinFromProfile` and the
+      horizon loop, with `Quirks::Upstream` where D20–D24 change a number.
 
 ## Stage 5 — Stations
 

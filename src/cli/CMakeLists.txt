@@ -3,5 +3,5 @@
 
 # Headless jetsked-cli: path and horizon calculations, server mode (later).
 jetsked_add_executable(jetsked-cli
-    SOURCES main.cpp commands.cpp commands.h elevation_command.cpp
+    SOURCES main.cpp commands.cpp commands.h elevation_command.cpp elevation_context.h propagation_commands.cpp
     DEPS JetSked::core JetSked::elevation JetSked::propagation)

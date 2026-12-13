@@ -28,6 +28,7 @@ add_executable(jetsked_tests
     unit/test_modules.cpp
     unit/test_paths.cpp
     unit/test_propagation_cache.cpp
+    unit/test_propagation_horizon.cpp
     unit/test_propagation_math.cpp
     unit/test_propagation_path.cpp
     unit/test_settings.cpp
@@ -107,3 +108,20 @@ add_test(NAME cli.elevation.path.badformat
 set_tests_properties(cli.elevation.path.badformat PROPERTIES
     ENVIRONMENT "JETSKED_HOME=${_cli_home}"
     PASS_REGULAR_EXPRESSION "usage: jetsked-cli elevation path")
+
+# path and horizon: argument checks and the no-data message; never touch the network.
+add_test(NAME cli.path.usage COMMAND jetsked-cli path --my JO50 --band 144)
+set_tests_properties(cli.path.usage PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_cli_home}" PASS_REGULAR_EXPRESSION "usage: jetsked-cli path")
+add_test(NAME cli.path.badband COMMAND jetsked-cli path --my JO50 --dx JN59 --band 999)
+set_tests_properties(cli.path.badband PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_cli_home}" PASS_REGULAR_EXPRESSION "usage: jetsked-cli path")
+add_test(NAME cli.path.nodata COMMAND jetsked-cli path --my JO50 --dx JN59 --band 144)
+set_tests_properties(cli.path.nodata PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_cli_home}" PASS_REGULAR_EXPRESSION "no glo90 data yet")
+add_test(NAME cli.horizon.usage COMMAND jetsked-cli horizon --band 432)
+set_tests_properties(cli.horizon.usage PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_cli_home}" PASS_REGULAR_EXPRESSION "usage: jetsked-cli horizon")
+add_test(NAME cli.horizon.nodata COMMAND jetsked-cli horizon --loc KO24pq --band 432)
+set_tests_properties(cli.horizon.nodata PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_cli_home}" PASS_REGULAR_EXPRESSION "no glo90 data yet")

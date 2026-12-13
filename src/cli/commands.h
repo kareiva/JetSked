@@ -35,4 +35,11 @@ int runQrb(const QStringList &args, QTextStream &out, QTextStream &err);
 /// the defaults come from the settings file.
 int runElevation(const QStringList &args, QTextStream &out, QTextStream &err);
 
+/// `path --my POS --dx POS --band BAND`: eps min of both stations and the
+/// min_H profile (lowest aircraft altitude both see) every kilometre.
+int runPath(const QStringList &args, QTextStream &out, QTextStream &err);
+
+/// `horizon --loc POS --band BAND`: the radio horizon for each whole degree.
+int runHorizon(const QStringList &args, QTextStream &out, QTextStream &err);
+
 } // namespace jetsked::cli

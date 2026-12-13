@@ -3,5 +3,6 @@
 
 # Propagation paths and horizons.
 jetsked_add_library(propagation
-    SOURCES propagation.cpp propagation_cache.cpp propagation_path.cpp
+    SOURCES path_builder.cpp propagation.cpp propagation_cache.cpp propagation_horizon.cpp
+            propagation_path.cpp
     DEPS JetSked::core JetSked::elevation Qt6::Sql)
