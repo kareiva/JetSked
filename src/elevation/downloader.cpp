@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <optional>
 #include <set>
 #include <utility>
@@ -153,8 +154,37 @@ Result<Manifest> Downloader::localManifest(Model model) const
     return parseManifest(f.read(kMaxJsonBytes));
 }
 
+std::vector<TileKey> nearestFirst(std::vector<TileKey> keys, const geo::GeoPoint &centre)
+{
+    const auto dist = [&centre](const TileKey &k) {
+        return geo::distanceKm(centre, {.lat_deg = k.south + 0.5, .lon_deg = k.west + 0.5});
+    };
+    std::ranges::stable_sort(keys, [&dist](const TileKey &a, const TileKey &b) { return dist(a) < dist(b); });
+    return keys;
+}
+
+geo::GeoRect boxAround(const geo::GeoPoint &centre, double radius_km)
+{
+    constexpr double kKmPerDegree = 111.195; // mean earth radius 6371 km
+    const double dlat = radius_km / kKmPerDegree;
+    const double south = std::max(-90.0, centre.lat_deg - dlat);
+    const double north = std::min(90.0, centre.lat_deg + dlat);
+    // the widest point of the circle is at the box's edge nearest a pole
+    const double widest = std::max(std::abs(south), std::abs(north));
+    const double cos_lat = std::cos(widest * std::numbers::pi / 180.0);
+    if (north >= 89.9 || south <= -89.9 || cos_lat <= 0.0 || dlat / cos_lat >= 180.0)
+        return {.min_lat_deg = south, .min_lon_deg = -180.0, .max_lat_deg = north, .max_lon_deg = 180.0};
+    const double dlon = dlat / cos_lat;
+    const auto wrap = [](double lon) { return lon > 180.0 ? lon - 360.0 : lon < -180.0 ? lon + 360.0 : lon; };
+    return {.min_lat_deg = south,
+            .min_lon_deg = wrap(centre.lon_deg - dlon),
+            .max_lat_deg = north,
+            .max_lon_deg = wrap(centre.lon_deg + dlon)};
+}
+
 Result<FetchReport> Downloader::fetch(Model model, const geo::GeoRect &box, const std::stop_token &stop,
-                                      const Progress &progress) const
+                                      const Progress &progress,
+                                      const std::optional<geo::GeoPoint> &nearest_first) const
 {
     QNetworkAccessManager nam;
     const QString name = QString::fromLatin1(model::name(model));
@@ -184,7 +214,8 @@ Result<FetchReport> Downloader::fetch(Model model, const geo::GeoRect &box, cons
         return std::unexpected(saved.error());
 
     FetchReport report;
-    const std::vector<TileKey> keys = tilesInBox(box);
+    const std::vector<TileKey> keys =
+        nearest_first ? nearestFirst(tilesInBox(box), *nearest_first) : tilesInBox(box);
     report.requested = keys.size();
     std::size_t done = 0;
     for (const TileKey key : keys) {

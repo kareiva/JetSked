@@ -9,6 +9,7 @@
 #include "jetsked/maps/viewport.h"
 
 #include <QColor>
+#include <QPainterPath>
 #include <QString>
 
 #include <vector>
@@ -62,15 +63,23 @@ private:
     std::vector<Path> m_paths;
 };
 
-/// Planes as small arrows pointing along their track, with a label.
+/// Planes as airliner silhouettes pointing along their direction of travel,
+/// filled by altitude (like tar1090's colour scale), with a halo for planes
+/// that are useful on the shown path, and a label.
 class PlaneLayer : public MapLayer {
 public:
     struct Plane {
         geo::GeoPoint position;
-        double track_deg = 0.0;
+        double heading_deg = 0.0; ///< direction of travel, 0 = north
         QString label;
-        QColor color = QColor(30, 30, 30);
+        QColor color = QColor(30, 30, 30); ///< fill; see altitudeColor()
+        QColor halo;                       ///< invalid: no halo
     };
+    /// Fill colour for a plane at \p alt_m: orange near the ground, through
+    /// yellow and green, to blue and violet at cruise level.
+    [[nodiscard]] static QColor altitudeColor(double alt_m);
+    /// The silhouette, nose up (north), about \p length_px long, centred on 0/0.
+    [[nodiscard]] static QPainterPath silhouette(double length_px);
     void setPlanes(std::vector<Plane> planes) { m_planes = std::move(planes); }
     [[nodiscard]] const std::vector<Plane> &planes() const noexcept { return m_planes; }
     void paint(QPainter &p, const maps::Viewport &view) const override;

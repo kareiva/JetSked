@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <stop_token>
 #include <vector>
 
@@ -28,6 +29,16 @@ namespace jetsked::elevation {
 /// edge crosses the antimeridian. Edges on a whole degree do not pull in the
 /// next tile (54,25 → 55,26 is the single tile N54E025).
 [[nodiscard]] std::vector<TileKey> tilesInBox(const geo::GeoRect &box);
+
+/// \p keys ordered by the distance of each tile's centre from \p centre,
+/// nearest first (ties in grid order), so the area around a station is
+/// usable before the rest of a large download arrives.
+[[nodiscard]] std::vector<TileKey> nearestFirst(std::vector<TileKey> keys, const geo::GeoPoint &centre);
+
+/// A box of about \p radius_km around \p centre (latitude clamped at the
+/// poles; longitude crosses the antimeridian when needed). Every point
+/// within the radius is inside it.
+[[nodiscard]] geo::GeoRect boxAround(const geo::GeoPoint &centre, double radius_km);
 
 /// The User-Agent of elevation downloads: "JetSked/<version>".
 [[nodiscard]] QByteArray elevationUserAgent();
@@ -54,11 +65,14 @@ public:
 
     /// Download index.json and the model's manifest (saved as
     /// <root>/<model>/manifest.json), then every published tile in \p box that
-    /// is missing or outdated. Tile failures are listed in the report; index
-    /// and manifest errors and cancellation fail the whole call.
+    /// is missing or outdated. Tiles already on disk with the manifest's
+    /// sha256 are kept, so an interrupted download resumes where it stopped.
+    /// With \p nearest_first, tiles are fetched nearest to that point first.
+    /// Tile failures are listed in the report; index and manifest errors and
+    /// cancellation fail the whole call.
     [[nodiscard]] Result<FetchReport> fetch(Model model, const geo::GeoRect &box,
-                                            const std::stop_token &stop = {},
-                                            const Progress &progress = {}) const;
+                                            const std::stop_token &stop = {}, const Progress &progress = {},
+                                            const std::optional<geo::GeoPoint> &nearest_first = {}) const;
 
     /// The locally saved manifest of \p model, if any.
     [[nodiscard]] Result<Manifest> localManifest(Model model) const;

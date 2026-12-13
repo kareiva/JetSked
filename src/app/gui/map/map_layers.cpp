@@ -4,11 +4,13 @@
 
 #include "jetsked/core/maidenhead.h"
 
+#include <QFontMetricsF>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPolygonF>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -131,27 +133,97 @@ void PathLayer::paint(QPainter &p, const maps::Viewport &view) const
     p.restore();
 }
 
+QColor PlaneLayer::altitudeColor(double alt_m)
+{
+    // hue by altitude in feet, the usual ADS-B map scale (anchor points:
+    // ground orange, 10 000 ft green, 40 000 ft violet)
+    struct Anchor {
+        double ft;
+        double hue;
+    };
+    static constexpr std::array<Anchor, 8> kScale{{{.ft = 0.0, .hue = 20.0},
+                                                   {.ft = 2'000.0, .hue = 32.5},
+                                                   {.ft = 4'000.0, .hue = 43.0},
+                                                   {.ft = 6'000.0, .hue = 54.0},
+                                                   {.ft = 8'000.0, .hue = 72.0},
+                                                   {.ft = 9'000.0, .hue = 85.0},
+                                                   {.ft = 11'000.0, .hue = 140.0},
+                                                   {.ft = 40'000.0, .hue = 300.0}}};
+    const double ft = std::max(0.0, alt_m / 0.3048);
+    double hue = kScale.back().hue;
+    for (std::size_t i = 1; i < kScale.size(); ++i)
+        if (ft <= kScale[i].ft) {
+            const auto &lo = kScale[i - 1];
+            const auto &hi = kScale[i];
+            hue = lo.hue + ((hi.hue - lo.hue) * (ft - lo.ft) / (hi.ft - lo.ft));
+            break;
+        }
+    return QColor::fromHslF(static_cast<float>(hue / 360.0), 0.88F, 0.44F);
+}
+
+QPainterPath PlaneLayer::silhouette(double length_px)
+{
+    // a swept-wing airliner, nose at the top; half outline, mirrored
+    static constexpr std::array<QPointF, 11> kHalf{{{0.0, -12.0},
+                                                    {1.4, -10.2},
+                                                    {1.7, -3.5},
+                                                    {11.5, 2.5},
+                                                    {11.5, 4.6},
+                                                    {1.7, 1.8},
+                                                    {1.3, 7.6},
+                                                    {5.0, 10.4},
+                                                    {5.0, 11.8},
+                                                    {0.9, 10.9},
+                                                    {0.0, 12.0}}};
+    const double k = length_px / 24.0;
+    QPolygonF poly;
+    for (const QPointF &pt : kHalf)
+        poly << QPointF(pt.x() * k, pt.y() * k);
+    for (auto it = kHalf.rbegin() + 1; it != kHalf.rend() - 1; ++it)
+        poly << QPointF(-it->x() * k, it->y() * k);
+    QPainterPath path;
+    path.addPolygon(poly);
+    path.closeSubpath();
+    return path;
+}
+
 void PlaneLayer::paint(QPainter &p, const maps::Viewport &view) const
 {
     p.save();
     p.setRenderHint(QPainter::Antialiasing);
-    const QRectF visible(QPointF(-20.0, -20.0), view.size() + QSizeF(40.0, 40.0));
+    const QRectF visible(QPointF(-30.0, -30.0), view.size() + QSizeF(60.0, 60.0));
+    static const QPainterPath kShape = silhouette(26.0);
+    QFont f = p.font();
+    f.setPointSizeF(std::max(6.0, f.pointSizeF() - 1.0));
+    p.setFont(f);
     for (const Plane &plane : m_planes) {
         const QPointF s = view.toScreen(plane.position);
         if (!visible.contains(s))
             continue;
+        if (plane.halo.isValid()) {
+            QColor ring = plane.halo;
+            ring.setAlpha(110);
+            p.setPen(QPen(plane.halo, 2.0));
+            p.setBrush(ring);
+            p.drawEllipse(s, 17.0, 17.0);
+        }
         p.save();
         p.translate(s);
-        p.rotate(plane.track_deg);
-        QPolygonF arrow;
-        arrow << QPointF(0.0, -9.0) << QPointF(6.0, 7.0) << QPointF(0.0, 3.0) << QPointF(-6.0, 7.0);
-        p.setPen(QPen(Qt::white, 1.0));
+        p.rotate(plane.heading_deg);
+        p.setPen(QPen(QColor(0, 0, 0, 210), 0.9));
         p.setBrush(plane.color);
-        p.drawPolygon(arrow);
+        p.drawPath(kShape);
         p.restore();
         if (!plane.label.isEmpty()) {
-            p.setPen(plane.color);
-            p.drawText(s + QPointF(9.0, 4.0), plane.label);
+            // dark text on a light box, readable on any map style
+            const QFontMetricsF fm(f);
+            const QRectF box(s + QPointF(15.0, -fm.height() / 2.0),
+                             QSizeF(fm.horizontalAdvance(plane.label) + 6.0, fm.height()));
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(255, 255, 255, 190));
+            p.drawRoundedRect(box, 3.0, 3.0);
+            p.setPen(QColor(20, 20, 20));
+            p.drawText(box, Qt::AlignCenter, plane.label);
         }
     }
     p.restore();

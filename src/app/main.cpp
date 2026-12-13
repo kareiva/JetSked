@@ -27,5 +27,6 @@ int main(int argc, char *argv[])
 
     jetsked::app::MainWindow window;
     window.show();
+    window.firstRunIfNeeded();
     return QApplication::exec();
 }

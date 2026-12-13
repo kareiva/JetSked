@@ -50,6 +50,11 @@ public:
 
     [[nodiscard]] std::size_t size() const;
 
+    /// Direction of travel [deg, 0 = north] from each plane's last two
+    /// reported positions, for planes that moved at least \p min_moved_km
+    /// between them (closer reports give no usable direction). Keyed by hex.
+    [[nodiscard]] std::map<std::string, double, std::less<>> headings(double min_moved_km = 0.05) const;
+
     /// The extrapolation itself (exposed for tests): alt, track and speed
     /// follow their last rate of change if the result is plausible; the
     /// position moves along the track at the speed. Upstream extrapolated the

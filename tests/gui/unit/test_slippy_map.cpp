@@ -164,10 +164,47 @@ TEST_CASE("overlay layers", "[gui][map]")
               .label = {}}});
         paths.paint(p, view);
         PlaneLayer planes;
-        planes.setPlanes(
-            {{.position = a, .track_deg = 270.0, .label = QStringLiteral("XXA101"), .color = Qt::darkGray}});
+        planes.setPlanes({{.position = a,
+                           .heading_deg = 270.0,
+                           .label = QStringLiteral("XXA101"),
+                           .color = PlaneLayer::altitudeColor(10000.0),
+                           .halo = Qt::magenta}});
         planes.paint(p, view);
     }
     p.end();
     CHECK_FALSE(img.isNull());
+}
+
+TEST_CASE("plane symbols: altitude colours and an airliner shape", "[gui][map]")
+{
+    // orange near the ground, green around 11 000 ft, violet at cruise level
+    CHECK(PlaneLayer::altitudeColor(0.0).hslHue() == 20);
+    CHECK(PlaneLayer::altitudeColor(11'000.0 * 0.3048).hslHue() == 140);
+    CHECK(PlaneLayer::altitudeColor(12'500.0).hslHue() == 300);
+    CHECK(PlaneLayer::altitudeColor(-50.0) == PlaneLayer::altitudeColor(0.0));
+    const auto mid = PlaneLayer::altitudeColor(5'000.0 * 0.3048).hslHue();
+    CHECK(mid > 43);
+    CHECK(mid < 54);
+
+    // nose up, symmetric, about the requested length
+    const QRectF r = PlaneLayer::silhouette(24.0).boundingRect();
+    CHECK(r.height() == Approx(24.0));
+    CHECK(r.left() == Approx(-r.right()));
+    CHECK(r.top() == Approx(-12.0));
+
+    // drawn rotated: a plane heading east has its nose right of the centre
+    QImage img(80, 80, QImage::Format_ARGB32);
+    img.fill(Qt::white);
+    PlaneLayer layer;
+    const maps::Viewport view({.lat_deg = 0.0, .lon_deg = 0.0}, 10, {80, 80});
+    layer.setPlanes({{.position = {.lat_deg = 0.0, .lon_deg = 0.0},
+                      .heading_deg = 90.0,
+                      .label = {},
+                      .color = Qt::red,
+                      .halo = {}}});
+    QPainter p(&img);
+    layer.paint(p, view);
+    p.end();
+    CHECK(QColor(img.pixel(49, 40)) != QColor(Qt::white)); // nose, east
+    CHECK(QColor(img.pixel(40, 28)) == QColor(Qt::white)); // nothing north
 }

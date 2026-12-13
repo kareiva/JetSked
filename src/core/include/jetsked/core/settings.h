@@ -2,9 +2,13 @@
 // Copyright (C) 2026 The JetSked contributors
 #pragma once
 
+#include "jetsked/core/geo.h"
 #include "jetsked/core/result.h"
 
 #include <QString>
+#include <QStringList>
+
+#include <optional>
 
 namespace jetsked {
 
@@ -30,6 +34,10 @@ struct Settings {
     QString elevation_mirror_url = kDefaultElevationMirrorUrl;
     /// [elevation] model: "globe", "glo90" or "glo30".
     QString elevation_model = kDefaultElevationModel;
+    /// [elevation] pending_area: an elevation download that has not finished
+    /// yet (the app was closed); resumed in the background on the next start.
+    std::optional<geo::GeoRect> elevation_pending_area;
+
     /// [path] best_case_elevation: a station known only by its locator is
     /// placed on the highest point of its 6-character square
     /// (upstream Path_BestCaseElevation, default on).
@@ -47,6 +55,29 @@ struct Settings {
     QString web_address = QStringLiteral("127.0.0.1");
     /// [server] web_port (upstream Webserver_Port).
     quint16 web_port = 9880;
+
+    /// [station] my_call / my_loc: own station (upstream MyCall, MyLat/MyLon
+    /// as a locator). Empty until the first-run wizard or the user sets them;
+    /// invalid values in the file are ignored.
+    QString my_call;
+    QString my_loc;
+    /// [station] dx_call / dx_loc: the DX station of the shown path.
+    QString dx_call;
+    QString dx_loc;
+    /// [station] band: upstream enum name ("B144M"), as on the wire.
+    QString band = QStringLiteral("B144M");
+
+    /// [map] provider: maps::TileProvider key ("osm", "opentopomap", ...).
+    QString map_provider = QStringLiteral("osm");
+
+    /// [planes] feed_url: the user's own readsb/dump1090/tar1090 receiver
+    /// (http or https); empty: no plane feed.
+    QString feed_url;
+    /// [planes] accepted_terms: DisclaimerAcceptance keys ("name/version")
+    /// of the feed terms the user accepted (upstream DisclaimerAccepted).
+    QStringList accepted_terms;
+    /// [planes] max_alt_m: highest useful plane altitude (upstream Planes_MaxAlt).
+    double planes_max_alt_m = 12'200.0;
 
     /// Reads `file`. A missing file yields defaults. Fails on unreadable files
     /// or a newer, unknown schema version.

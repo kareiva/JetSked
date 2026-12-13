@@ -2,7 +2,10 @@
 // Copyright (C) 2026 The JetSked contributors
 #include "jetsked/core/settings.h"
 
+#include "jetsked/core/band.h"
+#include "jetsked/core/callsign.h"
 #include "jetsked/core/logging.h"
+#include "jetsked/core/maidenhead.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -11,6 +14,7 @@
 #include <QUrl>
 
 #include <algorithm>
+#include <array>
 #include <optional>
 
 namespace jetsked {
@@ -25,6 +29,50 @@ constexpr QLatin1StringView kServerNameKey{"server/name"};
 constexpr QLatin1StringView kUdpPortKey{"server/udp_port"};
 constexpr QLatin1StringView kWebAddressKey{"server/web_address"};
 constexpr QLatin1StringView kWebPortKey{"server/web_port"};
+constexpr QLatin1StringView kPendingAreaKey{"elevation/pending_area"};
+constexpr QLatin1StringView kMyCallKey{"station/my_call"};
+constexpr QLatin1StringView kMyLocKey{"station/my_loc"};
+constexpr QLatin1StringView kDxCallKey{"station/dx_call"};
+constexpr QLatin1StringView kDxLocKey{"station/dx_loc"};
+constexpr QLatin1StringView kBandKey{"station/band"};
+constexpr QLatin1StringView kMapProviderKey{"map/provider"};
+constexpr QLatin1StringView kFeedUrlKey{"planes/feed_url"};
+constexpr QLatin1StringView kAcceptedTermsKey{"planes/accepted_terms"};
+constexpr QLatin1StringView kMaxAltKey{"planes/max_alt_m"};
+
+/// "south,west,north,east" in the C locale, or nothing if malformed.
+std::optional<geo::GeoRect> areaFrom(const QString &text)
+{
+    const QStringList parts = text.split(u',');
+    if (parts.size() != 4)
+        return std::nullopt;
+    std::array<double, 4> v{};
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        bool ok = false;
+        v.at(i) = parts.at(static_cast<qsizetype>(i)).trimmed().toDouble(&ok); // C locale
+        if (!ok)
+            return std::nullopt;
+    }
+    const geo::GeoRect r{.min_lat_deg = v[0], .min_lon_deg = v[1], .max_lat_deg = v[2], .max_lon_deg = v[3]};
+    if (!geo::isValid({.lat_deg = r.min_lat_deg, .lon_deg = r.min_lon_deg}) ||
+        !geo::isValid({.lat_deg = r.max_lat_deg, .lon_deg = r.max_lon_deg}) || r.min_lat_deg >= r.max_lat_deg)
+        return std::nullopt;
+    return r;
+}
+
+/// An upper-case call, or empty if \p v is not a valid call.
+QString callOrEmpty(const QString &v)
+{
+    const QString c = v.trimmed().toUpper();
+    return !c.isEmpty() && callsign::isValid(c.toStdString()) ? c : QString();
+}
+
+/// A locator as typed by upstream (pairs upper case, subsquares lower), or empty.
+QString locOrEmpty(const QString &v)
+{
+    const auto n = maidenhead::normalize(v.trimmed().toStdString(), true);
+    return n && maidenhead::isValid(*n) ? QString::fromStdString(*n) : QString();
+}
 
 bool isServerName(const QString &n)
 {
@@ -95,6 +143,7 @@ Result<Settings> Settings::load(const QString &file)
     else
         qCWarning(jetsked_core).noquote() << "ignoring unknown elevation model" << model;
     s.best_case_elevation = ini.value(kBestCaseKey, s.best_case_elevation).toBool();
+    s.elevation_pending_area = areaFrom(ini.value(kPendingAreaKey).toString());
 
     const QString name = ini.value(kServerNameKey, s.server_name).toString().trimmed();
     if (isServerName(name))
@@ -109,6 +158,25 @@ Result<Settings> Settings::load(const QString &file)
     else
         qCWarning(jetsked_core).noquote() << "ignoring invalid web server address" << address;
     s.web_port = port(ini, kWebPortKey, s.web_port);
+
+    s.my_call = callOrEmpty(ini.value(kMyCallKey).toString());
+    s.my_loc = locOrEmpty(ini.value(kMyLocKey).toString());
+    s.dx_call = callOrEmpty(ini.value(kDxCallKey).toString());
+    s.dx_loc = locOrEmpty(ini.value(kDxLocKey).toString());
+    const QString band = ini.value(kBandKey, s.band).toString().trimmed();
+    if (bands::parseEnumName(band.toStdString()).value_or(Band::None) != Band::None)
+        s.band = band;
+    const QString provider = ini.value(kMapProviderKey, s.map_provider).toString().trimmed();
+    if (!provider.isEmpty() && !provider.contains(u' '))
+        s.map_provider = provider; // unknown keys fall back to OSM in the map
+    const QString feed = ini.value(kFeedUrlKey).toString().trimmed();
+    if (const QUrl u(feed);
+        u.isValid() && (u.scheme() == u"http" || u.scheme() == u"https") && !u.host().isEmpty())
+        s.feed_url = feed;
+    s.accepted_terms = ini.value(kAcceptedTermsKey).toStringList();
+    const double max_alt = ini.value(kMaxAltKey, s.planes_max_alt_m).toDouble(&ok);
+    if (ok && max_alt >= 1000.0 && max_alt <= 20'000.0)
+        s.planes_max_alt_m = max_alt;
     return s;
 }
 
@@ -122,10 +190,29 @@ Result<void> Settings::save(const QString &file) const
     ini.setValue(kMirrorKey, elevation_mirror_url);
     ini.setValue(kModelKey, elevation_model);
     ini.setValue(kBestCaseKey, best_case_elevation);
+    if (elevation_pending_area) {
+        const auto &a = *elevation_pending_area;
+        ini.setValue(kPendingAreaKey, QStringLiteral("%1,%2,%3,%4")
+                                          .arg(a.min_lat_deg, 0, 'f', 4)
+                                          .arg(a.min_lon_deg, 0, 'f', 4)
+                                          .arg(a.max_lat_deg, 0, 'f', 4)
+                                          .arg(a.max_lon_deg, 0, 'f', 4));
+    } else {
+        ini.remove(kPendingAreaKey);
+    }
     ini.setValue(kServerNameKey, server_name);
     ini.setValue(kUdpPortKey, server_udp_port);
     ini.setValue(kWebAddressKey, web_address);
     ini.setValue(kWebPortKey, web_port);
+    ini.setValue(kMyCallKey, my_call);
+    ini.setValue(kMyLocKey, my_loc);
+    ini.setValue(kDxCallKey, dx_call);
+    ini.setValue(kDxLocKey, dx_loc);
+    ini.setValue(kBandKey, band);
+    ini.setValue(kMapProviderKey, map_provider);
+    ini.setValue(kFeedUrlKey, feed_url);
+    ini.setValue(kAcceptedTermsKey, accepted_terms);
+    ini.setValue(kMaxAltKey, planes_max_alt_m);
     ini.sync();
     if (ini.status() != QSettings::NoError)
         return fail(QStringLiteral("cannot write settings file %1").arg(file));

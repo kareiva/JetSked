@@ -100,3 +100,27 @@ TEST_CASE("the cache is safe to share between threads", "[aircraft][cache]")
     // each writer last touched its 10 hexes at i = 190…199; only i = 199 is kept
     CHECK(c.removeOlderThan(kT0 + seconds{199}) == 36);
 }
+
+TEST_CASE("the direction of travel comes from the last two positions", "[aircraft][cache]")
+{
+    PlaneCache c;
+    PlaneInfo p = plane("4ca1f3", kT0);
+    p.track_deg = 0.0; // the feed's track is ignored here
+    c.insertOrUpdateIfNewer(p);
+    CHECK(c.headings().empty()); // one report: no direction yet
+
+    PlaneInfo east = p;
+    east.time += seconds{10};
+    east.position = {.lat_deg = 50.0, .lon_deg = 11.02}; // about 1.4 km east
+    c.insertOrUpdateIfNewer(east);
+    const auto h = c.headings();
+    REQUIRE(h.contains("4ca1f3"));
+    CHECK(h.at("4ca1f3") == Approx(90.0).margin(0.1));
+
+    // a report that barely moved keeps no direction
+    PlaneInfo still = east;
+    still.time += seconds{10};
+    still.position.lon_deg += 1e-6;
+    c.insertOrUpdateIfNewer(still);
+    CHECK_FALSE(c.headings().contains("4ca1f3"));
+}

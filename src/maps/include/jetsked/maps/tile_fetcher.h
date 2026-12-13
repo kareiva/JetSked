@@ -76,7 +76,7 @@ private:
     Config m_config;
     std::optional<TileProvider> m_provider;
     QString m_api_key;
-    std::unique_ptr<QNetworkAccessManager> m_net;
+    QNetworkAccessManager *m_net = nullptr; ///< child: moves with the fetcher to its thread
     bool m_cache_opened = false;
     std::optional<TileCache> m_cache;
     std::deque<quint64> m_queue;

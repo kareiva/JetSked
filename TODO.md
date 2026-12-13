@@ -154,14 +154,12 @@ Goal: a usable Widgets UI on top of the core classes. Rewrite; do not
 transliterate. Exit: the first-run wizard, elevation download, path display,
 live planes, elevation chart and options all work.
 
-- [ ] `MainWindow`: map, overlays, station selectors, status bar; no DB or
-      network work on the GUI thread.
-- [ ] Options dialog and first-run wizard: pages for the settings
-      `Settings` does not have yet (own station call/locator, map provider,
-      plane feed choice and OpenSky client ID, accepted feed terms); the
-      widgets are in `src/app/gui/dialogs/` and only need the fields.
-- [ ] Wire the elevation chart, the dialogs and the first-run wizard into
-      `MainWindow`.
+- [ ] `MainWindow` follow-ups: open the horizon and station dialogs from it,
+      click a plane to select/track it, Multi mode with the watch list, and
+      remember the window layout.
+- [ ] Options dialog: pages for the station, map provider and own-receiver
+      URL (`Settings` has them now; the main window edits them in its tool
+      bar and menus), and the OpenSky client ID once an OpenSky feed exists.
 - [ ] Settings importer (`appcore/settings_import.h`, tested on hand-made
       fixtures): check it against the real samples from Stage 0, add the
       proposed `Settings` fields it fills, and run it once on first start.

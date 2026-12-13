@@ -39,7 +39,7 @@ std::optional<std::chrono::seconds> retryAfter(const QByteArray &v, Clock::time_
 } // namespace
 
 TileFetcher::TileFetcher(Config config, QObject *parent)
-    : QObject(parent), m_config(std::move(config)), m_net(std::make_unique<QNetworkAccessManager>()),
+    : QObject(parent), m_config(std::move(config)), m_net(new QNetworkAccessManager(this)),
       m_resume(new QTimer(this))
 {
     m_config.max_parallel = std::max(1, m_config.max_parallel);

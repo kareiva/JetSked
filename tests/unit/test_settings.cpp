@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QFile>
+#include <QSettings>
 #include <QTemporaryDir>
 
 using jetsked::Settings;
@@ -113,4 +114,54 @@ TEST_CASE("server settings keep upstream's defaults and are validated", "[core][
     custom.web_port = 9999;
     REQUIRE(custom.save(file).has_value());
     CHECK(Settings::load(file).value() == custom);
+}
+
+TEST_CASE("station, map and plane settings round-trip and are validated", "[core][settings]")
+{
+    const QTemporaryDir dir;
+    const QString file = dir.filePath(QStringLiteral("jetsked.ini"));
+    jetsked::Settings s;
+    s.my_call = QStringLiteral("XX1AA");
+    s.my_loc = QStringLiteral("KO24pq");
+    s.dx_call = QStringLiteral("XX2BB");
+    s.dx_loc = QStringLiteral("JO62qm");
+    s.band = QStringLiteral("B432M");
+    s.map_provider = QStringLiteral("opentopomap");
+    s.feed_url = QStringLiteral("http://192.0.2.4/dump1090");
+    s.accepted_terms = {QStringLiteral("adsb.lol/1.0")};
+    s.planes_max_alt_m = 11'000.0;
+    s.elevation_pending_area = jetsked::geo::GeoRect{
+        .min_lat_deg = 50.5, .min_lon_deg = 15.25, .max_lat_deg = 59.75, .max_lon_deg = 35.0};
+    REQUIRE(s.save(file));
+    const auto back = jetsked::Settings::load(file);
+    REQUIRE(back);
+    CHECK(*back == s);
+
+    {
+        QSettings ini(file, QSettings::IniFormat);
+        ini.setValue(QStringLiteral("station/my_call"), QStringLiteral("not a call"));
+        ini.setValue(QStringLiteral("station/my_loc"), QStringLiteral("ZZ99"));
+        ini.setValue(QStringLiteral("station/band"), QStringLiteral("B145M"));
+        ini.setValue(QStringLiteral("planes/feed_url"), QStringLiteral("file:///etc/passwd"));
+        ini.setValue(QStringLiteral("planes/max_alt_m"), 99'999);
+    }
+    const auto bad = jetsked::Settings::load(file);
+    REQUIRE(bad);
+    CHECK(bad->my_call.isEmpty());
+    CHECK(bad->my_loc.isEmpty());
+    CHECK(bad->band == u"B144M");
+    CHECK(bad->feed_url.isEmpty());
+    CHECK(bad->planes_max_alt_m == 12'200.0);
+    CHECK(bad->elevation_pending_area); // untouched above
+
+    // a finished download is removed from the file
+    jetsked::Settings done = *bad;
+    done.elevation_pending_area.reset();
+    REQUIRE(done.save(file));
+    CHECK_FALSE(jetsked::Settings::load(file)->elevation_pending_area);
+    {
+        QSettings ini(file, QSettings::IniFormat);
+        ini.setValue(QStringLiteral("elevation/pending_area"), QStringLiteral("1,2,x,4"));
+    }
+    CHECK_FALSE(jetsked::Settings::load(file)->elevation_pending_area);
 }

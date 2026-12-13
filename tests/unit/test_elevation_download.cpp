@@ -13,8 +13,10 @@
 #include <QJsonObject>
 #include <QTemporaryDir>
 
+#include <cmath>
 #include <filesystem>
 #include <map>
+#include <numbers>
 #include <stop_token>
 
 #include "mock_http_server.h"
@@ -87,6 +89,28 @@ TEST_CASE("tiles in a box", "[elevation][download]")
     CHECK(tilesInBox({89.5, 0, 90, 1}) == std::vector<TileKey>{{89, 0}});
 }
 
+TEST_CASE("tiles near a station come first", "[elevation][download]")
+{
+    // Vilnius: N54E025 first, then its neighbours, the far corner last
+    const auto keys = nearestFirst(tilesInBox({52, 23, 57, 28}), {.lat_deg = 54.68, .lon_deg = 25.28});
+    REQUIRE(keys.size() == 25);
+    CHECK(keys.front() == TileKey{54, 25});
+    CHECK((keys.back() == TileKey{52, 27} || keys.back() == TileKey{52, 23} ||
+           keys.back() == TileKey{56, 27} || keys.back() == TileKey{56, 23}));
+
+    // a 500 km box covers the circle, also at high latitude and across 180°
+    const auto box = boxAround({.lat_deg = 54.68, .lon_deg = 25.28}, 500.0);
+    CHECK(box.min_lat_deg == Catch::Approx(54.68 - 4.4966).epsilon(1e-3));
+    CHECK(box.max_lat_deg == Catch::Approx(54.68 + 4.4966).epsilon(1e-3));
+    CHECK(box.max_lon_deg - 25.28 ==
+          Catch::Approx(4.4966 / std::cos(59.1766 * std::numbers::pi / 180.0)).epsilon(1e-3));
+    const auto pacific = boxAround({.lat_deg = 0.0, .lon_deg = 179.0}, 500.0);
+    CHECK(pacific.min_lon_deg > pacific.max_lon_deg); // crosses the antimeridian
+    const auto pole = boxAround({.lat_deg = 88.0, .lon_deg = 0.0}, 500.0);
+    CHECK(pole.max_lat_deg == 90.0);
+    CHECK(pole.min_lon_deg == -180.0);
+}
+
 TEST_CASE("downloading tiles from the mirror", "[elevation][download]")
 {
     Mirror m;
@@ -124,6 +148,19 @@ TEST_CASE("downloading tiles from the mirror", "[elevation][download]")
         CHECK(store.elevationAt({54.5, 25.5}).elevation_m == Catch::Approx(111));
         CHECK(store.elevationAt({54.5, 26.5}).elevation_m == Catch::Approx(222));
         CHECK(store.tile({54, 24}).state == TileStore::State::Water);
+    }
+
+    SECTION("an interrupted download resumes, nearest tiles first")
+    {
+        std::filesystem::remove(root / "glo90" / "N54" / "N54E026.jskt");
+        m.http.clearRequests();
+        auto again = dl.fetch(Model::Glo90, {54.1, 24.5, 54.9, 26.5}, {}, {},
+                              jetsked::geo::GeoPoint{.lat_deg = 54.5, .lon_deg = 26.9});
+        REQUIRE(again);
+        CHECK(again->downloaded == 1); // only the missing one
+        CHECK(again->up_to_date == 1);
+        CHECK(m.http.count("/v1/glo90/N54/N54E025.jskt") == 0);
+        CHECK(m.http.count("/v1/glo90/N54/N54E026.jskt") == 1);
     }
 
     SECTION("a second fetch downloads nothing")

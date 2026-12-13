@@ -117,6 +117,21 @@ std::vector<PlaneInfo> PlaneCache::getAll(Clock::time_point at, std::chrono::sec
     return out;
 }
 
+std::map<std::string, double, std::less<>> PlaneCache::headings(double min_moved_km) const
+{
+    std::map<std::string, double, std::less<>> out;
+    const std::scoped_lock lock(m_mutex);
+    for (const auto &[hex, e] : m_planes) {
+        if (!e.previous)
+            continue;
+        const auto &from = e.previous->position;
+        const auto &to = e.current.position;
+        if (geo::distanceKm(from, to) >= min_moved_km)
+            out.emplace(hex, geo::bearingDeg(from, to));
+    }
+    return out;
+}
+
 std::size_t PlaneCache::size() const
 {
     const std::scoped_lock lock(m_mutex);
