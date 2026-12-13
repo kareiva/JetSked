@@ -1,0 +1,209 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 The JetSked contributors
+#
+# Release: build the Fedora 44 RPM and the Debian 13 .deb for a version tag,
+# then create the GitHub Release and attach both packages and SHA256SUMS.
+#
+# Tags: vX.Y.Z is a final release. vX.Y.Z-<id> (SemVer pre-release, <id> made
+# of [0-9A-Za-z.], e.g. v0.2.0-rc1) is published as a GitHub pre-release; its
+# packages are versioned so that they sort before the final X.Y.Z
+# (RPM Release 0.1.<id>, .deb version X.Y.Z~<id>). The `v*.*.*` pattern matches
+# both; the check job rejects anything else. X.Y.Z must equal the version in
+# CMakeLists.txt, packaging/rpm/jetsked.spec and the newest metainfo release.
+#
+# workflow_dispatch is a dry run: it builds both packages and uploads them as
+# workflow artifacts, but creates no release.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false   # AirScout/ is reference only and never built
+          persist-credentials: false
+
+      - name: Compare the tag with the project version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          cmake_ver=$(python3 -c 'import re; m = re.search(r"project\(\s*JetSked\s+VERSION\s+(\d+\.\d+\.\d+)", open("CMakeLists.txt").read()); print(m.group(1) if m else "")')
+          spec_ver=$(sed -nE 's/^Version:[[:space:]]*([^[:space:]]+).*/\1/p' packaging/rpm/jetsked.spec | head -n1)
+          meta_ver=$(grep -oE '<release version="[^"]+"' packaging/io.github.kareiva.JetSked.metainfo.xml | head -n1 | cut -d'"' -f2)
+          echo "CMakeLists.txt: ${cmake_ver:-?}  jetsked.spec: ${spec_ver:-?}  metainfo: ${meta_ver:-?}"
+
+          bad=0
+          if [ -z "$cmake_ver" ]; then
+            echo "::error file=CMakeLists.txt::no 'project(JetSked VERSION X.Y.Z' found"; bad=1
+          fi
+          if [ "$spec_ver" != "$cmake_ver" ]; then
+            echo "::error file=packaging/rpm/jetsked.spec::Version is '$spec_ver', but CMakeLists.txt says '$cmake_ver'"; bad=1
+          fi
+          if [ "$meta_ver" != "$cmake_ver" ]; then
+            echo "::error file=packaging/io.github.kareiva.JetSked.metainfo.xml::the newest <release> is '$meta_ver', but CMakeLists.txt says '$cmake_ver'"; bad=1
+          fi
+
+          prerelease=
+          if [ "$REF_TYPE" = tag ]; then
+            if [[ "$REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-([0-9A-Za-z.]+))?$ ]]; then
+              tag_ver=${BASH_REMATCH[1]}
+              prerelease=${BASH_REMATCH[3]}
+              if [ "$tag_ver" != "$cmake_ver" ]; then
+                echo "::error::tag $REF_NAME is version $tag_ver, but CMakeLists.txt says $cmake_ver. Bump project(VERSION) (and the spec and metainfo) first, or fix the tag."; bad=1
+              fi
+            else
+              echo "::error::tag '$REF_NAME' is not vX.Y.Z or vX.Y.Z-<id> with <id> made of [0-9A-Za-z.]"; bad=1
+            fi
+          else
+            echo "Not a tag push: dry run, no release will be created."
+          fi
+          [ "$bad" = 0 ] || exit 1
+
+          echo "version=$cmake_ver" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+  rpm:
+    name: RPM (Fedora 44)
+    needs: check
+    runs-on: ubuntu-latest   # host only; the build runs in the distro container
+    container: registry.fedoraproject.org/fedora:44
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      PRERELEASE: ${{ needs.check.outputs.prerelease }}
+    steps:
+      - name: Install dependencies
+        run: |
+          dnf -y --disablerepo=fedora-cisco-openh264 --setopt=install_weak_deps=False --setopt=retries=5 install git cmake ninja-build gcc-c++ pkgconf-pkg-config \
+            qt6-qtbase-devel qt6-qthttpserver-devel qt6-qtcharts-devel qt6-qtserialport-devel \
+            qtkeychain-qt6-devel hamlib-devel libzip-devel libzstd-devel sqlite-devel catch-devel \
+            rpm-build desktop-file-utils libappstream-glib tar gzip
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false   # AirScout/ is reference only and never built
+          persist-credentials: false
+
+      # packaging/rpm/jetsked.spec builds from a source tarball; %check runs
+      # desktop-file-validate, appstream-util and ctest.
+      - name: Build the RPM
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          top="$RUNNER_TEMP/rpmbuild"
+          mkdir -p "$top/SOURCES"
+          tar --exclude-vcs --exclude=./AirScout --transform "s|^\.|JetSked-${VERSION}|" \
+            -czf "$top/SOURCES/JetSked-${VERSION}.tar.gz" .
+          args=(--define "_topdir $top")
+          if [ -n "$PRERELEASE" ]; then args+=(--define "prerelease $PRERELEASE"); fi
+          rpmbuild -ba "${args[@]}" packaging/rpm/jetsked.spec
+
+          mkdir dist
+          cp "$top"/RPMS/*/jetsked-"$VERSION"-*.rpm "$top"/SRPMS/jetsked-"$VERSION"-*.src.rpm dist/
+          for f in dist/*.rpm; do rpm -qip "$f"; rpm -qlp "$f"; done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rpm-fedora-44
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  deb:
+    name: DEB (Debian 13)
+    needs: check
+    runs-on: ubuntu-latest   # host only; the build runs in the distro container
+    container: debian:trixie
+    env:
+      PRERELEASE: ${{ needs.check.outputs.prerelease }}
+    steps:
+      - name: Install dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends \
+            git ca-certificates cmake ninja-build g++ pkg-config \
+            qt6-base-dev qt6-httpserver-dev qt6-websockets-dev qt6-charts-dev qt6-serialport-dev qtkeychain-qt6-dev \
+            libhamlib-dev libzip-dev libzstd-dev libsqlite3-dev libqt6sql6-sqlite catch2 \
+            dpkg-dev file
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false   # AirScout/ is reference only and never built
+          persist-credentials: false
+
+      - name: Configure
+        run: cmake --preset release -DJETSKED_PRERELEASE="$PRERELEASE"
+      - name: Build
+        run: cmake --build --preset release
+      - name: Test
+        run: ctest --test-dir build/release --output-on-failure
+        env:
+          QT_QPA_PLATFORM: offscreen
+      # cmake/JetSkedPackaging.cmake: SHLIBDEPS is on (needs dpkg-dev and file).
+      - name: Build the .deb
+        run: |
+          (cd build/release && cpack -G DEB)
+          mkdir dist
+          cp build/release/jetsked_*.deb dist/
+          for f in dist/*.deb; do dpkg-deb --info "$f"; dpkg-deb --contents "$f"; done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deb-debian-13
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: GitHub Release
+    needs: [check, rpm, deb]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Write SHA256SUMS
+        run: |
+          cd dist
+          sha256sum -- *.rpm *.deb > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
+        run: |
+          flags=()
+          if [ -n "$PRERELEASE" ]; then flags+=(--prerelease); fi
+          gh release create "$TAG" --verify-tag --title "JetSked ${TAG#v}" --generate-notes \
+            "${flags[@]}" dist/*

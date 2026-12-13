@@ -50,12 +50,14 @@ appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/io.github.kare
 
 %files
 %license COPYING
+%license %{_defaultlicensedir}/%{name}/ELEVATION-DATA-NOTICE.txt
 %doc README.md NOTICE THIRD_PARTY.md
 %{_bindir}/jetsked
 %{_bindir}/jetsked-cli
 %{_datadir}/applications/io.github.kareiva.JetSked.desktop
 %{_metainfodir}/io.github.kareiva.JetSked.metainfo.xml
 %{_datadir}/icons/hicolor/scalable/apps/io.github.kareiva.JetSked.svg
+%{_datadir}/%{name}/
 %exclude %{_docdir}/JetSked
 
 %changelog
