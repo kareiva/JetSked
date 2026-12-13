@@ -29,6 +29,7 @@
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QCursor>
+#include <QDateTime>
 #include <QDockWidget>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -65,29 +66,7 @@ constexpr std::chrono::minutes kPlaneTtl{5};
 constexpr double kNearRadiusKm = 500.0; ///< downloaded first, around my station
 constexpr double kClickRadiusPx = 16.0; ///< a click this close to a plane selects it
 
-QColor potentialColor(int potential)
-{
-    switch (potential) {
-    case 100: return {200, 0, 200}; // magenta: usable now
-    case 75: return {220, 60, 0};   // heading in, will be high enough
-    case 50: return {230, 150, 0};  // close in altitude
-    default: return {110, 110, 110};
-    }
-}
-
-QString planeLabel(const PlaneInfo &p)
-{
-    const QString name = QString::fromStdString(p.call.empty() ? p.hex : p.call);
-    return QStringLiteral("%1 %2").arg(name).arg(std::lround(p.alt_m / 100.0) * 100);
-}
-
-QTableWidgetItem *cell(const QString &text, Qt::Alignment align = Qt::AlignLeft | Qt::AlignVCenter)
-{
-    auto *item = new QTableWidgetItem(text);
-    item->setFlags(item->flags() & ~Qt::ItemIsEditable);
-    item->setTextAlignment(align);
-    return item;
-}
+using gui::potentialColor;
 
 /// The chart's profile from a path the worker already built (no I/O here).
 gui::PathProfile profileOf(const appcore::PathView &v, double max_alt_m)
@@ -129,6 +108,7 @@ MainWindow::MainWindow(QWidget *parent)
     else
         QMessageBox::warning(this, tr("Settings"),
                              tr("%1\nJetSked starts with default settings.").arg(s.error().message));
+    m_dx_history = appcore::DxHistory(m_settings.dx_history);
 
     buildUi();
     buildMenus();
@@ -146,6 +126,11 @@ MainWindow::MainWindow(QWidget *parent)
     m_tile_thread.start();
     applyMapProvider(m_settings.map_provider);
 
+    // the planes on the map and in the list: built on their own thread
+    m_plane_view = std::make_unique<gui::PlaneViewWorker>(m_plane_cache);
+    connect(m_plane_view.get(), &gui::PlaneViewWorker::viewReady, this, &MainWindow::showPlaneView);
+    m_plane_view->start();
+
     openElevation();
     m_merge = new QTimer(this);
     m_merge->setInterval(1000);
@@ -157,11 +142,6 @@ MainWindow::MainWindow(QWidget *parent)
         downloadElevation(*m_settings.elevation_pending_area);
     }
 
-    m_idle_planes = new QTimer(this);
-    m_idle_planes->setInterval(2000);
-    connect(m_idle_planes, &QTimer::timeout, this, &MainWindow::refreshIdlePlanes);
-    m_idle_planes->start();
-
     showPath();
 }
 
@@ -170,7 +150,8 @@ MainWindow::~MainWindow()
     m_download.request_stop();
     if (m_download.joinable())
         m_download.join();
-    m_plane_controller.reset();
+    m_plane_controller.reset(); // feeds m_plane_view from its thread: stopped first
+    m_plane_view.reset();
     m_path_controller.reset();
     m_feeds.clear();
     m_tile_thread.quit();
@@ -208,11 +189,25 @@ void MainWindow::buildUi()
     bar->addSeparator();
     m_dx_call = edit(tr("DX call"), tr("call"), 110);
     m_dx_loc = edit(tr("loc"), tr("JO62qm"), 110);
+    // the last entered values survive a restart: saved when edited (UX.md rule 7)
+    for (const QLineEdit *e : {m_my_call, m_my_loc, m_dx_call, m_dx_loc})
+        connect(e, &QLineEdit::editingFinished, this, &MainWindow::saveSettings);
+    connect(m_my_loc, &QLineEdit::editingFinished, this, &MainWindow::refreshHistory); // distances
+    connect(m_dx_loc, &QLineEdit::editingFinished, this, &MainWindow::recordDx);
+    // clearing the DX call clears its locator (UX.md rule 8)
+    connect(m_dx_call, &QLineEdit::textEdited, this, [this](const QString &text) {
+        if (!text.trimmed().isEmpty() || m_dx_loc->text().isEmpty())
+            return;
+        m_dx_loc->clear();
+        saveSettings();
+        showPath();
+    });
     bar->addSeparator();
     bar->addWidget(new QLabel(tr("Band "), this));
     m_band = new QComboBox(this);
     for (const Band b : bands::kAll)
         m_band->addItem(QString::fromLatin1(bands::label(b)), QString::fromLatin1(bands::enumName(b)));
+    connect(m_band, &QComboBox::currentIndexChanged, this, &MainWindow::saveSettings);
     connect(m_band, &QComboBox::currentIndexChanged, this, &MainWindow::showPath);
     bar->addWidget(m_band);
     auto *show = new QPushButton(tr("Show path"), this);
@@ -228,17 +223,23 @@ void MainWindow::buildUi()
     addDockWidget(Qt::BottomDockWidgetArea, chart_dock);
 
     // planes
-    m_planes_table = new QTableWidget(0, 6, this);
-    m_planes_table->setHorizontalHeaderLabels(
-        {tr("Call"), tr("Type"), tr("Alt [m]"), tr("Pot."), tr("Dist [km]"), tr("Min")});
+    // a model over the worker's view: an update is one dataChanged, and only
+    // the visible rows are formatted and measured (a QTableWidget refill with
+    // ResizeToContents was quadratic: 100 planes took about 3 s per update)
+    m_planes_model = new gui::PlaneTableModel(this);
+    m_planes_table = new QTableView(this);
+    m_planes_table->setModel(m_planes_model);
     m_planes_table->verticalHeader()->hide();
     m_planes_table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_planes_table->horizontalHeader()->setResizeContentsPrecision(0); // visible rows only
     m_planes_table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_planes_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_planes_table->setSortingEnabled(false);
     auto *planes_dock = new QDockWidget(tr("Planes"), this);
     planes_dock->setObjectName(QStringLiteral("planes-dock"));
     planes_dock->setWidget(m_planes_table);
     addDockWidget(Qt::RightDockWidgetArea, planes_dock);
+    buildHistoryDock();
 
     m_status_path = new QLabel(this);
     m_status_feed = new QToolButton(this);
@@ -272,12 +273,13 @@ void MainWindow::buildUi()
     m_download_box->hide();
 
     // double-click in the list: show the plane on the map
-    connect(m_planes_table, &QTableWidget::cellDoubleClicked, this, [this](int row, int) {
-        if (row < 0 || std::cmp_greater_equal(row, m_shown.size()))
+    connect(m_planes_table, &QTableView::doubleClicked, this, [this](const QModelIndex &index) {
+        const ShownPlane *sp = m_planes_model->plane(index.row());
+        if (!sp)
             return;
-        const ShownPlane &sp = m_shown[static_cast<std::size_t>(row)];
-        m_map->setCenter(sp.plane.position);
-        showPlaneInfo(sp, m_map->mapToGlobal(m_map->rect().center()));
+        const ShownPlane plane = *sp; // the view may change while the popup opens
+        m_map->setCenter(plane.plane.position);
+        showPlaneInfo(plane, m_map->mapToGlobal(m_map->rect().center()));
     });
 
     // click on the map: a plane shows its details; elsewhere it sets the DX
@@ -285,9 +287,11 @@ void MainWindow::buildUi()
     connect(m_map, &gui::SlippyMapWidget::clicked, this, [this](const geo::GeoPoint &g) {
         const auto view = m_map->viewport();
         const QPointF at = view.toScreen(g);
+        // hit test against what is drawn now (a few hundred projections)
+        const auto shown = m_shown;
         const ShownPlane *hit = nullptr;
         double best = kClickRadiusPx;
-        for (const auto &sp : m_shown) {
+        for (const auto &sp : shown->planes) {
             const QPointF d = view.toScreen(sp.plane.position) - at;
             const double dist = std::hypot(d.x(), d.y());
             if (dist <= best) {
@@ -306,6 +310,9 @@ void MainWindow::buildUi()
         (mine ? m_my_loc : m_dx_loc)->setText(QString::fromStdString(*loc));
         if (!mine)
             m_dx_call->clear();
+        saveSettings();
+        if (mine)
+            refreshHistory();
         showPath();
     });
     resize(1280, 860);
@@ -381,6 +388,7 @@ void MainWindow::loadFields()
         m_map->setCenter(*c);
         m_map->setZoom(6);
     }
+    refreshHistory();
 }
 
 void MainWindow::saveSettings()
@@ -390,8 +398,105 @@ void MainWindow::saveSettings()
     m_settings.dx_call = m_dx_call->text().trimmed().toUpper();
     m_settings.dx_loc = m_dx_loc->text().trimmed();
     m_settings.band = m_band->currentData().toString();
+    m_settings.dx_history = m_dx_history.entries();
     if (auto r = m_settings.save(m_paths.settingsFile()); !r)
         statusBar()->showMessage(r.error().message, 10'000);
+}
+
+void MainWindow::buildHistoryDock()
+{
+    // the DX stations entered, newest first, as upstream's V1.3.0.7 main window
+    m_history_table = new QTableWidget(0, 5, this);
+    m_history_table->setHorizontalHeaderLabels(
+        {tr("Call"), tr("Locator"), tr("Band"), tr("Time (UTC)"), tr("Distance [km]")});
+    m_history_table->verticalHeader()->hide();
+    m_history_table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_history_table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_history_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_history_table->setSortingEnabled(false);
+    m_history_table->setToolTip(tr("Click a station to show its path again"));
+    // one click restores the station (UX.md rule 9); Enter as well
+    connect(m_history_table, &QTableWidget::cellClicked, this, [this](int row, int) { restoreDx(row); });
+    connect(m_history_table, &QTableWidget::itemActivated, this,
+            [this](const QTableWidgetItem *item) { restoreDx(item->row()); });
+    auto *remove = new QAction(tr("&Remove from history"), m_history_table);
+    remove->setShortcut(QKeySequence::Delete);
+    remove->setShortcutContext(Qt::WidgetShortcut);
+    connect(remove, &QAction::triggered, this, &MainWindow::removeSelectedDx);
+    m_history_table->addAction(remove);
+    m_history_table->setContextMenuPolicy(Qt::ActionsContextMenu);
+
+    auto *dock = new QDockWidget(tr("DX history"), this);
+    dock->setObjectName(QStringLiteral("dx-history-dock"));
+    dock->setWidget(m_history_table);
+    addDockWidget(Qt::RightDockWidgetArea, dock);
+}
+
+void MainWindow::recordDx()
+{
+    const QString band = m_band->currentData().toString();
+    if (!m_dx_history.record(m_dx_call->text(), m_dx_loc->text(), band, QDateTime::currentDateTimeUtc()))
+        return; // no call (a clicked locator) or not valid yet
+    saveSettings();
+    // a click on the table moved the focus here: its rows must not move
+    // under the mouse; restoreDx refreshes them afterwards
+    if (QApplication::focusWidget() != m_history_table)
+        refreshHistory();
+}
+
+void MainWindow::refreshHistory()
+{
+    m_history_shown = m_dx_history.entries();
+    const QString my_loc = m_my_loc->text();
+    m_history_table->setRowCount(static_cast<int>(m_history_shown.size()));
+    for (std::size_t i = 0; i < m_history_shown.size(); ++i) {
+        const DxHistoryEntry &e = m_history_shown[i];
+        const auto row = static_cast<int>(i);
+        const auto band = bands::parseEnumName(e.band.toStdString()).value_or(Band::None);
+        const auto dist = appcore::DxHistory::distanceKm(my_loc, e);
+        const QStringList cells{e.call, e.loc, QString::fromLatin1(bands::label(band)),
+                                e.time_utc.toString(QStringLiteral("yyyy-MM-dd HH:mm")),
+                                dist ? QString::number(*dist, 'f', 0) : QString()};
+        for (int col = 0; col < cells.size(); ++col) {
+            auto *item = new QTableWidgetItem(cells.at(col));
+            if (col == 4)
+                item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+            m_history_table->setItem(row, col, item);
+        }
+    }
+}
+
+void MainWindow::restoreDx(int row)
+{
+    if (row < 0 || std::cmp_greater_equal(row, m_history_shown.size()))
+        return;
+    const DxHistoryEntry e = m_history_shown[static_cast<std::size_t>(row)];
+    m_dx_call->setText(e.call);
+    m_dx_loc->setText(e.loc);
+    if (const int i = m_band->findData(e.band); i >= 0) {
+        const QSignalBlocker block(m_band);
+        m_band->setCurrentIndex(i);
+    }
+    saveSettings();
+    showPath();
+    // after the click is handled: shows an entry recorded by the click's focus change
+    QTimer::singleShot(0, this, &MainWindow::refreshHistory);
+}
+
+void MainWindow::removeSelectedDx()
+{
+    bool changed = false;
+    for (const QModelIndex &i : m_history_table->selectionModel()->selectedRows()) {
+        if (std::cmp_greater_equal(i.row(), m_history_shown.size()))
+            continue;
+        const DxHistoryEntry &e = m_history_shown[static_cast<std::size_t>(i.row())];
+        if (const auto at = m_dx_history.indexOf(e.call, e.loc))
+            changed = m_dx_history.remove(*at) || changed;
+    }
+    if (!changed)
+        return;
+    saveSettings();
+    refreshHistory();
 }
 
 void MainWindow::openElevation()
@@ -451,6 +556,11 @@ void MainWindow::restartPathController()
         m_plane_controller = std::make_unique<appcore::PlaneController>(m_plane_cache, o);
         connect(m_plane_controller.get(), &appcore::PlaneController::planesUpdated, this,
                 &MainWindow::onPlanes);
+        // the map and the list: straight to the view worker, without the GUI thread
+        gui::PlaneViewWorker *view = m_plane_view.get();
+        connect(
+            m_plane_controller.get(), &appcore::PlaneController::planesUpdated, view,
+            [view](const appcore::PlaneSnapshot &s) { view->setSnapshot(s); }, Qt::DirectConnection);
         m_plane_controller->start();
     }
 }
@@ -507,7 +617,8 @@ void MainWindow::startFeed(const QString &key, const QString &secret, std::uint6
     auto slot = std::make_unique<FeedSlot>();
     slot->key = key;
     std::unique_ptr<planefeeds::IPlaneFeed> feed;
-    const std::chrono::seconds every = kFeedInterval;
+    std::chrono::seconds every = kFeedInterval;
+    double radius_km = kFeedRadiusKm;
     if (key == u"receiver") {
         slot->label = tr("Own receiver");
         if (m_settings.feed_url.isEmpty())
@@ -521,10 +632,15 @@ void MainWindow::startFeed(const QString &key, const QString &secret, std::uint6
     } else if (key == u"opensky") {
         slot->label = QStringLiteral("OpenSky");
         slot->credit = tr("The OpenSky Network, https://opensky-network.org");
-        if (m_settings.opensky_client_id.isEmpty() || secret.isEmpty())
+        if (m_settings.opensky_client_id.isEmpty() || secret.isEmpty()) {
             slot->error = tr("client ID or secret missing");
-        else
-            feed = std::make_unique<planefeeds::OpenSkyFeed>(m_settings.opensky_client_id, secret);
+        } else {
+            // the user's choice: fewer credits per request, fewer requests
+            radius_km = m_settings.opensky_radius_km;
+            every = std::chrono::seconds{m_settings.opensky_interval_s};
+            feed = std::make_unique<planefeeds::OpenSkyFeed>(m_settings.opensky_client_id, secret,
+                                                             planefeeds::OpenSkyEndpoints{}, radius_km);
+        }
     } else {
         return;
     }
@@ -532,7 +648,7 @@ void MainWindow::startFeed(const QString &key, const QString &secret, std::uint6
         const bool accepted =
             !gui::needsAcceptance(gui::FeedDescriptor::from(*feed), m_settings.accepted_terms);
         slot->runner = std::make_unique<planefeeds::FeedRunner>(std::move(feed), *slot->cache);
-        const planefeeds::FeedArgs args{.area = elevation::boxAround(m_feeds_centre, kFeedRadiusKm),
+        const planefeeds::FeedArgs args{.area = elevation::boxAround(m_feeds_centre, radius_km),
                                         .my = m_feeds_centre,
                                         .min_alt_m = 0.0,
                                         .max_alt_m = aircraft::kMaxAltitudeM};
@@ -687,7 +803,11 @@ void MainWindow::applyMapProvider(const QString &key)
 void MainWindow::showPath()
 {
     // online feeds ask for the planes around my station: follow it
-    if (geo::distanceKm(stationCentre(), m_feeds_centre) > kFeedRadiusKm / 5.0 &&
+    // re-centre after a fifth of the smallest radius in use
+    const double radius_km = m_settings.feeds_enabled.contains(u"opensky")
+                                 ? std::min(kFeedRadiusKm, static_cast<double>(m_settings.opensky_radius_km))
+                                 : kFeedRadiusKm;
+    if (geo::distanceKm(stationCentre(), m_feeds_centre) > radius_km / 5.0 &&
         std::ranges::any_of(m_settings.feeds_enabled, [](const QString &k) { return k != u"receiver"; }))
         restartFeeds();
     if (!m_path_controller)
@@ -698,6 +818,14 @@ void MainWindow::showPath()
     QString dx_call = m_dx_call->text().trimmed().toUpper();
     if (!maidenhead::isValid(my_loc.toStdString()) || !maidenhead::isValid(dx_loc.toStdString())) {
         m_status_path->setText(tr("Enter my locator and a DX locator (or click the map) to show a path."));
+        // e.g. the DX call was cleared: the old path is no longer shown
+        m_path_generation = 0; // drops a calculation still under way (generations start at 1)
+        m_have_paths = false;
+        m_path_layer->setPaths({});
+        m_chart->clear();
+        m_map->update();
+        if (m_plane_controller)
+            m_plane_controller->setPaths({});
         return;
     }
     if (dx_call.isEmpty())
@@ -757,11 +885,7 @@ void MainWindow::onPaths(const appcore::PathSet &set)
 void MainWindow::onPlanes(const appcore::PlaneSnapshot &snapshot)
 {
     if (!m_have_paths)
-        return; // refreshIdlePlanes shows them
-    std::vector<ShownPlane> planes;
-    planes.reserve(snapshot.planes.size());
-    for (const auto &a : snapshot.planes)
-        planes.push_back({.plane = a.info.plane, .score = a.info});
+        return;
     std::vector<gui::PlaneMarker> chart;
     chart.reserve(snapshot.chart.size());
     for (const auto &c : snapshot.chart)
@@ -770,66 +894,16 @@ void MainWindow::onPlanes(const appcore::PlaneSnapshot &snapshot)
                          .alt_m = c.alt_m,
                          .above_min_h = c.above_min_h});
     m_chart->setPlanes(chart);
-    showPlanes(std::move(planes));
 }
 
-void MainWindow::refreshIdlePlanes()
+void MainWindow::showPlaneView()
 {
-    if (m_have_paths)
+    auto view = m_plane_view->take();
+    if (!view)
         return;
-    // no path: every plane the feed reports, unscored (an in-memory read)
-    std::vector<ShownPlane> planes;
-    for (auto &p : m_plane_cache->getAll(Clock::now()))
-        planes.push_back({.plane = std::move(p), .score = std::nullopt});
-    showPlanes(std::move(planes));
-}
-
-void MainWindow::showPlanes(std::vector<ShownPlane> planes)
-{
-    // best first: by potential, then nearest the path; unscored by altitude
-    std::ranges::sort(planes, [](const ShownPlane &a, const ShownPlane &b) {
-        const int pa = a.score ? a.score->potential : -1;
-        const int pb = b.score ? b.score->potential : -1;
-        if (pa != pb)
-            return pa > pb;
-        if (a.score && b.score)
-            return a.score->qrb_km < b.score->qrb_km;
-        return a.plane.alt_m > b.plane.alt_m;
-    });
-    const auto headings = m_plane_cache->headings();
-    std::vector<gui::PlaneLayer::Plane> marks;
-    marks.reserve(planes.size());
-    m_planes_table->setRowCount(static_cast<int>(planes.size()));
-    const auto right = Qt::AlignRight | Qt::AlignVCenter;
-    int row = 0;
-    for (const auto &sp : planes) {
-        const PlaneInfo &p = sp.plane;
-        const int potential = sp.score ? sp.score->potential : 0;
-        // the direction between the last two reports; the feed's track until then
-        const auto h = headings.find(p.hex);
-        marks.push_back({.position = p.position,
-                         .heading_deg = h != headings.end() ? h->second : p.track_deg,
-                         .label = planeLabel(p),
-                         .color = gui::PlaneLayer::altitudeColor(p.alt_m),
-                         .halo = potential > 0 ? potentialColor(potential) : QColor()});
-        m_planes_table->setItem(row, 0, cell(QString::fromStdString(p.call.empty() ? p.hex : p.call)));
-        m_planes_table->setItem(row, 1, cell(QString::fromStdString(p.type)));
-        m_planes_table->setItem(row, 2, cell(QString::number(std::lround(p.alt_m)), right));
-        if (sp.score) {
-            auto *pot = cell(QString::number(potential), right);
-            pot->setForeground(potentialColor(potential));
-            m_planes_table->setItem(row, 3, pot);
-            m_planes_table->setItem(row, 4, cell(QString::number(sp.score->qrb_km, 'f', 1), right));
-            m_planes_table->setItem(
-                row, 5, cell(sp.score->minutes ? QString::number(*sp.score->minutes) : QString(), right));
-        } else {
-            for (int col = 3; col < 6; ++col)
-                m_planes_table->setItem(row, col, cell({}));
-        }
-        ++row;
-    }
-    m_shown = std::move(planes);
-    m_plane_layer->setPlanes(std::move(marks));
+    m_plane_layer->setPlanes(view->marks);
+    m_planes_model->setView(view);
+    m_shown = std::move(view);
     m_map->update();
 }
 
@@ -880,7 +954,11 @@ void MainWindow::showPlaneInfo(const ShownPlane &sp, QPoint global_pos)
     popup->setTextFormat(Qt::RichText);
     popup->setFrameShape(QFrame::StyledPanel);
     popup->setMargin(8);
-    popup->adjustSize();
+    popup->setWordWrap(false);
+    // a fixed size: on Wayland a popup whose size depends on its width
+    // (rich-text QLabel) can loop forever between the compositor's
+    // configure and the label's new size hint, hanging the GUI thread
+    popup->setFixedSize(popup->sizeHint());
     popup->move(global_pos + QPoint(14, 14));
     popup->show();
 }

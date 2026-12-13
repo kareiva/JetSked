@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace jetsked::planefeeds {
 
@@ -54,6 +55,40 @@ QByteArray formValue(const QString &v)
 }
 
 } // namespace
+
+double openSkyAreaSqDeg(const geo::GeoRect &box) noexcept
+{
+    const double lat = std::max(0.0, box.max_lat_deg - box.min_lat_deg);
+    const double lon =
+        box.min_lon_deg > box.max_lon_deg ? 360.0 : box.max_lon_deg - box.min_lon_deg; // see poll()
+    return lat * lon;
+}
+
+int openSkyCreditsPerRequest(const geo::GeoRect &box) noexcept
+{
+    const double area = openSkyAreaSqDeg(box);
+    if (area <= 25.0)
+        return 1;
+    if (area <= 100.0)
+        return 2;
+    if (area <= 400.0)
+        return 3;
+    return 4;
+}
+
+OpenSkyEstimate openSkyDailyEstimate(const geo::GeoRect &box, std::chrono::seconds interval) noexcept
+{
+    constexpr std::int64_t kDay = 86'400; // seconds
+    const std::int64_t every = std::max<std::int64_t>(1, interval.count());
+    OpenSkyEstimate e;
+    e.area_sq_deg = openSkyAreaSqDeg(box);
+    e.credits_per_request = openSkyCreditsPerRequest(box);
+    e.requests_per_day = static_cast<int>((kDay + every - 1) / every);
+    e.credits_per_day = e.requests_per_day * e.credits_per_request;
+    e.over_quota = e.credits_per_day > kOpenSkyDailyCredits;
+    e.near_quota = e.credits_per_day * 10 > kOpenSkyDailyCredits * 9;
+    return e;
+}
 
 Result<std::vector<PlaneReport>> parseOpenSkyStates(const QByteArray &json)
 {
@@ -101,9 +136,9 @@ Result<std::vector<PlaneReport>> parseOpenSkyStates(const QByteArray &json)
     return out;
 }
 
-OpenSkyFeed::OpenSkyFeed(QString client_id, QString client_secret, Endpoints endpoints)
+OpenSkyFeed::OpenSkyFeed(QString client_id, QString client_secret, Endpoints endpoints, double radius_km)
     : m_client_id(std::move(client_id)), m_client_secret(std::move(client_secret)),
-      m_endpoints(std::move(endpoints))
+      m_endpoints(std::move(endpoints)), m_radius_km(radius_km)
 {}
 
 QString OpenSkyFeed::name() const
@@ -119,8 +154,8 @@ QString OpenSkyFeed::version() const
 QString OpenSkyFeed::info() const
 {
     return tr("Planes from the OpenSky Network (https://opensky-network.org), with your own API client "
-              "(client ID and secret from your OpenSky account page). JetSked asks every 90 seconds for "
-              "the area around your station.");
+              "(client ID and secret from your OpenSky account page). JetSked asks for the area around "
+              "your station at most every 90 seconds; the radius and the interval are in the options.");
 }
 
 QString OpenSkyFeed::disclaimer() const
@@ -202,6 +237,10 @@ Result<PollResult> OpenSkyFeed::poll(const FeedArgs &args, const std::stop_token
     auto reports = parseOpenSkyStates(r->body);
     if (!reports)
         return std::unexpected(reports.error());
+    if (m_radius_km > 0.0 && geo::isValid(args.my))
+        std::erase_if(*reports, [&](const PlaneReport &p) {
+            return geo::distanceKm(args.my, p.plane.position) > m_radius_km;
+        });
     return PollResult{.reports = std::move(*reports), .retry_after = std::nullopt};
 }
 

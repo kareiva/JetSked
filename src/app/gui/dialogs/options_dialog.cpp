@@ -3,7 +3,10 @@
 
 #include "jetsked/gui/options_dialog.h"
 
+#include "jetsked/core/maidenhead.h"
+#include "jetsked/elevation/downloader.h"
 #include "jetsked/elevation/model.h"
+#include "jetsked/planefeeds/opensky_feed.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -20,6 +23,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <chrono>
 
 namespace jetsked::gui {
 
@@ -76,7 +80,9 @@ QSpinBox *portBox(quint16 value, QWidget *parent)
 } // namespace
 
 OptionsDialog::OptionsDialog(const Settings &settings, SecretStore &secrets, QWidget *parent)
-    : QDialog(parent), m_base(settings), m_secrets(secrets)
+    : QDialog(parent), m_base(settings), m_secrets(secrets),
+      m_os_centre(maidenhead::toLatLon(settings.my_loc.toStdString())
+                      .value_or(geo::GeoPoint{.lat_deg = 50.0, .lon_deg = 0.0}))
 {
     setWindowTitle(tr("Options"));
     setLocale(QLocale::c()); // numbers in the C locale (AGENTS.md §2)
@@ -110,6 +116,9 @@ OptionsDialog::OptionsDialog(const Settings &settings, SecretStore &secrets, QWi
         connect(e, &QLineEdit::textChanged, this, &OptionsDialog::updateState);
     for (const QCheckBox *b : {m_use_receiver, m_use_adsblol, m_use_opensky})
         connect(b, &QCheckBox::toggled, this, &OptionsDialog::updateState);
+    for (const QSpinBox *b : {m_os_radius, m_os_interval})
+        connect(b, &QSpinBox::valueChanged, this, &OptionsDialog::updateOpenSkyEstimate);
+    updateOpenSkyEstimate();
 
     loadSecret(m_tf, QString(secret_keys::kThunderforestApiKey));
     loadSecret(m_os, QString(secret_keys::kOpenSkyClientSecret));
@@ -219,9 +228,21 @@ QWidget *OptionsDialog::feedsPage(const Settings &s)
     oform->addRow(tr("Client &secret:"), m_os_secret);
     m_opensky_note = note(tr("OpenSky stays off until you enter a client ID."), os);
     oform->addRow(m_opensky_note);
+    m_os_radius = new QSpinBox(os);
+    m_os_radius->setRange(50, 1000);
+    m_os_radius->setSingleStep(50);
+    m_os_radius->setValue(s.opensky_radius_km);
+    oform->addRow(tr("&Radius around my locator [km]:"), m_os_radius);
+    m_os_interval = new QSpinBox(os);
+    m_os_interval->setRange(90, 3600);
+    m_os_interval->setSingleStep(30);
+    m_os_interval->setValue(s.opensky_interval_s);
+    oform->addRow(tr("As&k every [s]:"), m_os_interval);
+    m_os_estimate = note(QString(), os);
+    oform->addRow(m_os_estimate);
     oform->addRow(note(tr("An API client from your OpenSky account page (non-profit use only). The secret "
-                          "is kept in the desktop keyring, not in the settings file. JetSked asks every "
-                          "90 seconds."),
+                          "is kept in the desktop keyring, not in the settings file. A smaller radius "
+                          "costs fewer credits per request; a longer interval needs fewer requests."),
                        os));
     layout->addWidget(os);
     layout->addStretch(1);
@@ -282,6 +303,8 @@ Settings OptionsDialog::settings() const
     s.web_port = static_cast<quint16>(m_web_port->value());
     s.feed_url = m_receiver_url->text().trimmed();
     s.opensky_client_id = m_os_id->text().trimmed();
+    s.opensky_radius_km = m_os_radius->value();
+    s.opensky_interval_s = m_os_interval->value();
     // an incomplete feed is saved switched off (UX.md rule 1)
     s.feeds_enabled.clear();
     if (m_use_receiver->isChecked() && receiverComplete())
@@ -334,6 +357,35 @@ void OptionsDialog::updateState()
     const auto error = inputError();
     m_error->setText(error.value_or(QString()));
     m_buttons->button(QDialogButtonBox::Ok)->setEnabled(!error);
+}
+
+void OptionsDialog::updateOpenSkyEstimate()
+{
+    const auto e = planefeeds::openSkyDailyEstimate(elevation::boxAround(m_os_centre, m_os_radius->value()),
+                                                    std::chrono::seconds{m_os_interval->value()});
+    QString text = tr("Box of %1 square degrees: %2 credits per request, %3 requests and %4 credits a day "
+                      "(an OpenSky account has %5).")
+                       .arg(e.area_sq_deg, 0, 'f', 0)
+                       .arg(e.credits_per_request)
+                       .arg(e.requests_per_day)
+                       .arg(e.credits_per_day)
+                       .arg(planefeeds::kOpenSkyDailyCredits);
+    if (e.over_quota) {
+        text += u' ';
+        text +=
+            tr("That is more than your daily credits: OpenSky will stop answering for the rest of the day. "
+               "Choose a smaller radius or a longer interval.");
+    } else if (e.near_quota) {
+        text += u' ';
+        text += tr("That is close to your daily credits: restarts and other use of the same account may use "
+                   "them up. Choose a smaller radius or a longer interval.");
+    }
+    m_os_estimate->setText(text);
+    // a warning, not an error: it does not block OK (UX.md rule 2)
+    QPalette pal = palette();
+    if (e.near_quota)
+        pal.setColor(QPalette::WindowText, Qt::darkRed);
+    m_os_estimate->setPalette(pal);
 }
 
 void OptionsDialog::accept()

@@ -4,6 +4,6 @@
 # Non-widget application logic pulled out of MapDlg.cs (controllers,
 # watch list, settings import), testable without a display.
 jetsked_add_library(appcore
-    SOURCES path_controller.cpp plane_controller.cpp settings_import.cpp watchlist.cpp
+    SOURCES dx_history.cpp path_controller.cpp plane_controller.cpp settings_import.cpp watchlist.cpp
     DEPS JetSked::core JetSked::elevation JetSked::stations JetSked::propagation JetSked::aircraft
          JetSked::planefeeds JetSked::net)

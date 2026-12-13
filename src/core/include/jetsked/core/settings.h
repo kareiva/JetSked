@@ -5,10 +5,13 @@
 #include "jetsked/core/geo.h"
 #include "jetsked/core/result.h"
 
+#include <QDateTime>
 #include <QString>
 #include <QStringList>
 
+#include <cstddef>
 #include <optional>
+#include <vector>
 
 namespace jetsked {
 
@@ -23,6 +26,15 @@ inline constexpr QLatin1StringView kDefaultElevationMirrorUrl{"https://qrz.lt/ly
 
 /// Elevation model used when nothing else is configured.
 inline constexpr QLatin1StringView kDefaultElevationModel{"glo90"};
+
+/// One DX station the user worked with (upstream's V1.3.0.7 DX history).
+struct DxHistoryEntry {
+    QString call;       ///< upper case, a valid call
+    QString loc;        ///< a valid locator, pairs upper case and subsquares lower
+    QString band;       ///< upstream enum name ("B144M")
+    QDateTime time_utc; ///< when it was last entered, UTC
+    bool operator==(const DxHistoryEntry &) const = default;
+};
 
 struct Settings {
     /// Schema version of the settings file, for forward migrations.
@@ -67,6 +79,13 @@ struct Settings {
     /// [station] band: upstream enum name ("B144M"), as on the wire.
     QString band = QStringLiteral("B144M");
 
+    /// Longest DX history kept.
+    static constexpr std::size_t kDxHistoryMax = 100;
+    /// [history] dx: the DX stations entered, newest first, one per
+    /// (call, locator), at most kDxHistoryMax. Times are written as UTC
+    /// ISO-8601; invalid entries in the file are dropped.
+    std::vector<DxHistoryEntry> dx_history;
+
     /// [map] provider: maps::TileProvider key ("osm", "opentopomap", ...).
     QString map_provider = QStringLiteral("osm");
 
@@ -81,6 +100,11 @@ struct Settings {
     /// [planes] opensky_client_id: the user's OpenSky API client; its secret
     /// is in the keyring (secret_keys::kOpenSkyClientSecret).
     QString opensky_client_id;
+    /// [planes] opensky_radius_km: OpenSky asks for the box around my
+    /// station with this radius and drops planes farther away (50–1000).
+    int opensky_radius_km = 250;
+    /// [planes] opensky_interval_s: seconds between OpenSky requests (90–3600).
+    int opensky_interval_s = 120;
     /// [planes] accepted_terms: DisclaimerAcceptance keys ("name/version")
     /// of the feed terms the user accepted (upstream DisclaimerAccepted).
     QStringList accepted_terms;

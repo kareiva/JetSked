@@ -4,10 +4,11 @@
 
 #include "jetsked/core/maidenhead.h"
 
-#include <QFontMetricsF>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPolygonF>
+#include <QStaticText>
+#include <QTransform>
 
 #include <algorithm>
 #include <array>
@@ -196,6 +197,12 @@ void PlaneLayer::paint(QPainter &p, const maps::Viewport &view) const
     QFont f = p.font();
     f.setPointSizeF(std::max(6.0, f.pointSizeF() - 1.0));
     p.setFont(f);
+    if (f != m_labels_font) {
+        m_labels.clear();
+        m_labels_font = f;
+    }
+    const QTransform base = p.transform();
+    const QPen outline(QColor(0, 0, 0, 210), 0.9);
     for (const Plane &plane : m_planes) {
         const QPointF s = view.toScreen(plane.position);
         if (!visible.contains(s))
@@ -207,26 +214,43 @@ void PlaneLayer::paint(QPainter &p, const maps::Viewport &view) const
             p.setBrush(ring);
             p.drawEllipse(s, 17.0, 17.0);
         }
-        p.save();
-        p.translate(s);
-        p.rotate(plane.heading_deg);
-        p.setPen(QPen(QColor(0, 0, 0, 210), 0.9));
+        // rotated silhouette (setTransform: cheaper than save/restore per plane)
+        p.setTransform(QTransform(base).translate(s.x(), s.y()).rotate(plane.heading_deg));
+        p.setPen(outline);
         p.setBrush(plane.color);
         p.drawPath(kShape);
-        p.restore();
+        p.setTransform(base);
         if (!plane.label.isEmpty()) {
-            // dark text on a light box, readable on any map style
-            const QFontMetricsF fm(f);
-            const QRectF box(s + QPointF(15.0, -fm.height() / 2.0),
-                             QSizeF(fm.horizontalAdvance(plane.label) + 6.0, fm.height()));
+            // dark text on a light box, readable on any map style; the text
+            // is laid out once per label, not on every paint
+            auto it = m_labels.find(plane.label);
+            if (it == m_labels.end()) {
+                QStaticText text(plane.label);
+                text.setTextFormat(Qt::PlainText);
+                text.prepare(QTransform(), f);
+                it = m_labels.insert(plane.label, std::move(text));
+            }
+            const QSizeF size = it->size();
+            const QRectF box(s + QPointF(15.0, -size.height() / 2.0), size + QSizeF(6.0, 0.0));
             p.setPen(Qt::NoPen);
             p.setBrush(QColor(255, 255, 255, 190));
             p.drawRoundedRect(box, 3.0, 3.0);
             p.setPen(QColor(20, 20, 20));
-            p.drawText(box, Qt::AlignCenter, plane.label);
+            p.drawStaticText(box.topLeft() + QPointF(3.0, 0.0), *it);
         }
     }
     p.restore();
+}
+
+void PlaneLayer::setPlanes(std::vector<Plane> planes)
+{
+    m_planes = std::move(planes);
+    // keep the laid-out labels still in use (most stay from one update to the next)
+    QHash<QString, QStaticText> keep;
+    for (const Plane &plane : m_planes)
+        if (const auto it = m_labels.constFind(plane.label); it != m_labels.cend())
+            keep.insert(plane.label, *it);
+    m_labels = std::move(keep);
 }
 
 } // namespace jetsked::gui

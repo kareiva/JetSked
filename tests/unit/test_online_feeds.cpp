@@ -147,3 +147,71 @@ TEST_CASE("OpenSky reports a wrong login and missing credentials", "[feeds][open
     CHECK_FALSE(none.disclaimer().isEmpty());
     CHECK_FALSE(none.settings().contains(QStringLiteral("client_secret")));
 }
+
+TEST_CASE("OpenSky drops planes outside the radius", "[feeds][opensky][http]")
+{
+    // hand-made: one plane over my station, one about 256 km north
+    constexpr const char *kTwo = R"({"time":1800000000,"states":[
+ ["4ca1f3","XXA101  ","Ireland",1799999998,1799999999,25.30,54.70,10972.8,false,230.5,271.0,0.0,null,11200.0,"1000",false,0,4],
+ ["4ca1f6","XXA104  ","Ireland",1799999998,1799999999,25.30,57.00,10000.0,false,230.5,90.0,0.0,null,10100.0,"1000",false,0,4]
+]})";
+    test::MockHttpServer server;
+    REQUIRE(server.isListening());
+    server.set("/token", R"({"access_token":"tok-1","expires_in":1800,"token_type":"Bearer"})");
+    server.set("/api/states/all", QByteArray(kTwo));
+    const OpenSkyEndpoints ep{.token = server.url(QStringLiteral("token")),
+                              .api = server.url(QStringLiteral("api/"))};
+
+    OpenSkyFeed near(QStringLiteral("xx-client"), QStringLiteral("s3cret"), ep, 200.0);
+    const auto r = near.poll(kArgs, {});
+    REQUIRE(r);
+    REQUIRE(r->reports.size() == 1);
+    CHECK(r->reports.front().plane.hex == "4CA1F3");
+
+    OpenSkyFeed wide(QStringLiteral("xx-client"), QStringLiteral("s3cret"), ep, 300.0);
+    CHECK(wide.poll(kArgs, {})->reports.size() == 2);
+    OpenSkyFeed unlimited(QStringLiteral("xx-client"), QStringLiteral("s3cret"), ep);
+    CHECK(unlimited.poll(kArgs, {})->reports.size() == 2);
+}
+
+TEST_CASE("OpenSky credit estimate", "[feeds][opensky]")
+{
+    using std::chrono::seconds;
+    const auto box = [](double lat_span, double lon_span) {
+        return geo::GeoRect{.min_lat_deg = 50.0,
+                            .min_lon_deg = 20.0,
+                            .max_lat_deg = 50.0 + lat_span,
+                            .max_lon_deg = 20.0 + lon_span};
+    };
+    CHECK(openSkyAreaSqDeg(box(4.0, 6.0)) == Approx(24.0));
+    CHECK(openSkyCreditsPerRequest(box(5.0, 5.0)) == 1); // 25: still 1
+    CHECK(openSkyCreditsPerRequest(box(5.0, 5.1)) == 2);
+    CHECK(openSkyCreditsPerRequest(box(10.0, 10.0)) == 2);
+    CHECK(openSkyCreditsPerRequest(box(10.0, 10.1)) == 3);
+    CHECK(openSkyCreditsPerRequest(box(20.0, 20.0)) == 3);
+    CHECK(openSkyCreditsPerRequest(box(20.0, 21.0)) == 4);
+    // across 180°: asked for as all longitudes
+    const geo::GeoRect across{
+        .min_lat_deg = 60.0, .min_lon_deg = 178.0, .max_lat_deg = 61.0, .max_lon_deg = -178.0};
+    CHECK(openSkyAreaSqDeg(across) == Approx(360.0));
+    CHECK(openSkyCreditsPerRequest(across) == 3);
+
+    const auto e = openSkyDailyEstimate(box(4.5, 7.4), seconds{120});
+    CHECK(e.credits_per_request == 2);
+    CHECK(e.requests_per_day == 720);
+    CHECK(e.credits_per_day == 1440);
+    CHECK_FALSE(e.over_quota);
+    CHECK_FALSE(e.near_quota);
+    const auto fast = openSkyDailyEstimate(box(9.0, 15.0), seconds{90});
+    CHECK(fast.requests_per_day == 960);
+    CHECK(fast.credits_per_day == 2880);
+    CHECK_FALSE(fast.over_quota);
+    const auto big = openSkyDailyEstimate(box(18.0, 30.0), seconds{90});
+    CHECK(big.credits_per_day == 3840);
+    CHECK_FALSE(big.over_quota);
+    CHECK(big.near_quota); // the most 90 s polls can cost
+    const auto over = openSkyDailyEstimate(box(18.0, 30.0), seconds{70});
+    CHECK(over.over_quota);
+    CHECK(over.near_quota);
+    CHECK(openSkyDailyEstimate(box(1.0, 1.0), seconds{7}).requests_per_day == 12343); // rounded up
+}

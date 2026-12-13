@@ -131,6 +131,8 @@ TEST_CASE("station, map and plane settings round-trip and are validated", "[core
     s.accepted_terms = {QStringLiteral("adsb.lol/1.0")};
     s.feeds_enabled = {QStringLiteral("adsblol"), QStringLiteral("opensky")};
     s.opensky_client_id = QStringLiteral("xx-client");
+    s.opensky_radius_km = 400;
+    s.opensky_interval_s = 300;
     s.planes_max_alt_m = 11'000.0;
     s.elevation_pending_area = jetsked::geo::GeoRect{
         .min_lat_deg = 50.5, .min_lon_deg = 15.25, .max_lat_deg = 59.75, .max_lon_deg = 35.0};
@@ -146,6 +148,8 @@ TEST_CASE("station, map and plane settings round-trip and are validated", "[core
         ini.setValue(QStringLiteral("station/band"), QStringLiteral("B145M"));
         ini.setValue(QStringLiteral("planes/feed_url"), QStringLiteral("file:///etc/passwd"));
         ini.setValue(QStringLiteral("planes/max_alt_m"), 99'999);
+        ini.setValue(QStringLiteral("planes/opensky_radius_km"), 20);
+        ini.setValue(QStringLiteral("planes/opensky_interval_s"), QStringLiteral("often"));
     }
     const auto bad = jetsked::Settings::load(file);
     REQUIRE(bad);
@@ -154,6 +158,8 @@ TEST_CASE("station, map and plane settings round-trip and are validated", "[core
     CHECK(bad->band == u"B144M");
     CHECK(bad->feed_url.isEmpty());
     CHECK(bad->planes_max_alt_m == 12'200.0);
+    CHECK(bad->opensky_radius_km == 250);
+    CHECK(bad->opensky_interval_s == 120);
 
     // no feed switched on stays that way; unknown feed keys are dropped
     jetsked::Settings off = *bad;

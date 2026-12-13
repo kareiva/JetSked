@@ -58,6 +58,9 @@ public:
     [[nodiscard]] QCheckBox *adsbLolBox() const noexcept { return m_use_adsblol; }
     [[nodiscard]] QCheckBox *openSkyBox() const noexcept { return m_use_opensky; }
     [[nodiscard]] QLineEdit *openSkyIdEdit() const noexcept { return m_os_id; }
+    [[nodiscard]] QSpinBox *openSkyRadiusBox() const noexcept { return m_os_radius; }
+    [[nodiscard]] QSpinBox *openSkyIntervalBox() const noexcept { return m_os_interval; }
+    [[nodiscard]] QLabel *openSkyEstimateLabel() const noexcept { return m_os_estimate; }
 
     /// Open the dialog on the Plane Feeds page.
     void showFeedsPage();
@@ -79,6 +82,7 @@ private:
     QLineEdit *secretEdit(SecretField &field, QWidget *parent);
     void loadSecret(SecretField &field, const QString &key);
     void updateState();
+    void updateOpenSkyEstimate();
     [[nodiscard]] bool receiverComplete() const;
     [[nodiscard]] bool openSkyComplete() const;
     [[nodiscard]] static std::optional<QString> changed(const SecretField &field);
@@ -100,6 +104,10 @@ private:
     QCheckBox *m_use_adsblol = nullptr;
     QCheckBox *m_use_opensky = nullptr;
     QLineEdit *m_os_id = nullptr;
+    QSpinBox *m_os_radius = nullptr;
+    QSpinBox *m_os_interval = nullptr;
+    QLabel *m_os_estimate = nullptr; ///< credits a day; dark red over the quota
+    geo::GeoPoint m_os_centre;       ///< my locator, else 50° N: the box's size depends on the latitude
     QWidget *m_feeds_page = nullptr;
     QLabel *m_receiver_note = nullptr; ///< "stays off until …" (UX.md rule 1)
     QLabel *m_opensky_note = nullptr;

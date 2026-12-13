@@ -149,16 +149,7 @@ Stage 2.
 
 ## Stage 9 — App (Milestone 6)
 
-- [ ] DX call and locator: keep the last entered values across restarts
-      (save on edit, not only on close).
-- [ ] Clearing the DX call also clears the DX locator.
-- [ ] OpenSky options: radius around my locator (smaller box = fewer
-      credits per request; now fixed at 500 km) and the poll interval
-      (fewer requests a day; now 90 s).
 - [ ] **(human)** Try OpenSky with your own API client: Planes ▸ OpenSky.
-- [ ] DX history like AirScout (screenshot of V1.3.0.7): when the DX locator
-      field loses focus, record call/locator/band/time in a table; picking
-      a row restores it. Keep it across restarts.
 
 Goal: a usable Widgets UI on top of the core classes. Rewrite; do not
 transliterate. Exit: the first-run wizard, elevation download, path display,

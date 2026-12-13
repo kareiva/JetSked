@@ -9,7 +9,10 @@
 #include "jetsked/maps/viewport.h"
 
 #include <QColor>
+#include <QFont>
+#include <QHash>
 #include <QPainterPath>
+#include <QStaticText>
 #include <QString>
 
 #include <vector>
@@ -80,12 +83,15 @@ public:
     [[nodiscard]] static QColor altitudeColor(double alt_m);
     /// The silhouette, nose up (north), about \p length_px long, centred on 0/0.
     [[nodiscard]] static QPainterPath silhouette(double length_px);
-    void setPlanes(std::vector<Plane> planes) { m_planes = std::move(planes); }
+    void setPlanes(std::vector<Plane> planes);
     [[nodiscard]] const std::vector<Plane> &planes() const noexcept { return m_planes; }
     void paint(QPainter &p, const maps::Viewport &view) const override;
 
 private:
     std::vector<Plane> m_planes;
+    // labels laid out for m_labels_font (GUI thread only, like paint())
+    mutable QHash<QString, QStaticText> m_labels;
+    mutable QFont m_labels_font;
 };
 
 /// Points along the great circle from \p a to \p b, about every \p step_km.

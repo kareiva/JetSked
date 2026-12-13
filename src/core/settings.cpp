@@ -15,7 +15,9 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
 #include <optional>
+#include <vector>
 
 namespace jetsked {
 
@@ -35,11 +37,15 @@ constexpr QLatin1StringView kMyLocKey{"station/my_loc"};
 constexpr QLatin1StringView kDxCallKey{"station/dx_call"};
 constexpr QLatin1StringView kDxLocKey{"station/dx_loc"};
 constexpr QLatin1StringView kBandKey{"station/band"};
+constexpr QLatin1StringView kHistoryGroup{"history"};
+constexpr QLatin1StringView kDxHistoryArray{"dx"};
 constexpr QLatin1StringView kMapProviderKey{"map/provider"};
 constexpr QLatin1StringView kFeedUrlKey{"planes/feed_url"};
 constexpr QLatin1StringView kAcceptedTermsKey{"planes/accepted_terms"};
 constexpr QLatin1StringView kFeedsKey{"planes/feeds"};
 constexpr QLatin1StringView kOpenSkyIdKey{"planes/opensky_client_id"};
+constexpr QLatin1StringView kOpenSkyRadiusKey{"planes/opensky_radius_km"};
+constexpr QLatin1StringView kOpenSkyIntervalKey{"planes/opensky_interval_s"};
 constexpr QLatin1StringView kMaxAltKey{"planes/max_alt_m"};
 
 /// "south,west,north,east" in the C locale, or nothing if malformed.
@@ -74,6 +80,58 @@ QString locOrEmpty(const QString &v)
 {
     const auto n = maidenhead::normalize(v.trimmed().toStdString(), true);
     return n && maidenhead::isValid(*n) ? QString::fromStdString(*n) : QString();
+}
+
+bool isBand(const QString &b)
+{
+    return bands::parseEnumName(b.toStdString()).value_or(Band::None) != Band::None;
+}
+
+/// [history] dx: valid entries, newest first, without repeated (call, locator).
+std::vector<DxHistoryEntry> readDxHistory(QSettings &ini)
+{
+    std::vector<DxHistoryEntry> out;
+    ini.beginGroup(kHistoryGroup);
+    const int n = ini.beginReadArray(kDxHistoryArray);
+    for (int i = 0; i < n && out.size() < Settings::kDxHistoryMax; ++i) {
+        ini.setArrayIndex(i);
+        DxHistoryEntry e{.call = callOrEmpty(ini.value(QStringLiteral("call")).toString()),
+                         .loc = locOrEmpty(ini.value(QStringLiteral("loc")).toString()),
+                         .band = ini.value(QStringLiteral("band")).toString().trimmed(),
+                         // ISO-8601 parsing does not depend on the locale
+                         .time_utc = QDateTime::fromString(
+                             ini.value(QStringLiteral("time")).toString().trimmed(), Qt::ISODate)};
+        if (e.call.isEmpty() || e.loc.isEmpty() || !isBand(e.band) || !e.time_utc.isValid()) {
+            qCWarning(jetsked_core) << "ignoring invalid DX history entry" << i + 1;
+            continue;
+        }
+        e.time_utc = e.time_utc.toUTC();
+        if (std::ranges::none_of(out,
+                                 [&](const DxHistoryEntry &o) { return o.call == e.call && o.loc == e.loc; }))
+            out.push_back(std::move(e));
+    }
+    ini.endArray();
+    ini.endGroup();
+    std::ranges::stable_sort(out, std::greater{}, &DxHistoryEntry::time_utc);
+    return out;
+}
+
+void writeDxHistory(QSettings &ini, const std::vector<DxHistoryEntry> &history)
+{
+    ini.remove(kHistoryGroup);
+    ini.beginGroup(kHistoryGroup);
+    ini.beginWriteArray(kDxHistoryArray);
+    const std::size_t n = std::min(history.size(), Settings::kDxHistoryMax);
+    for (std::size_t i = 0; i < n; ++i) {
+        const DxHistoryEntry &e = history[i];
+        ini.setArrayIndex(static_cast<int>(i));
+        ini.setValue(QStringLiteral("call"), e.call);
+        ini.setValue(QStringLiteral("loc"), e.loc);
+        ini.setValue(QStringLiteral("band"), e.band);
+        ini.setValue(QStringLiteral("time"), e.time_utc.toUTC().toString(Qt::ISODate));
+    }
+    ini.endArray();
+    ini.endGroup();
 }
 
 bool isServerName(const QString &n)
@@ -119,7 +177,7 @@ Result<Settings> Settings::load(const QString &file)
     if (!QFileInfo::exists(file))
         return s;
 
-    const QSettings ini(file, QSettings::IniFormat);
+    QSettings ini(file, QSettings::IniFormat); // not const: groups and arrays
     if (ini.status() != QSettings::NoError)
         return fail(QStringLiteral("cannot read settings file %1").arg(file));
 
@@ -166,8 +224,9 @@ Result<Settings> Settings::load(const QString &file)
     s.dx_call = callOrEmpty(ini.value(kDxCallKey).toString());
     s.dx_loc = locOrEmpty(ini.value(kDxLocKey).toString());
     const QString band = ini.value(kBandKey, s.band).toString().trimmed();
-    if (bands::parseEnumName(band.toStdString()).value_or(Band::None) != Band::None)
+    if (isBand(band))
         s.band = band;
+    s.dx_history = readDxHistory(ini);
     const QString provider = ini.value(kMapProviderKey, s.map_provider).toString().trimmed();
     if (!provider.isEmpty() && !provider.contains(u' '))
         s.map_provider = provider; // unknown keys fall back to OSM in the map
@@ -188,6 +247,12 @@ Result<Settings> Settings::load(const QString &file)
     s.opensky_client_id = ini.value(kOpenSkyIdKey).toString().trimmed();
     if (s.opensky_client_id.contains(u' ') || s.opensky_client_id.size() > 200)
         s.opensky_client_id.clear();
+    const int os_radius = ini.value(kOpenSkyRadiusKey, s.opensky_radius_km).toInt(&ok);
+    if (ok && os_radius >= 50 && os_radius <= 1000)
+        s.opensky_radius_km = os_radius;
+    const int os_interval = ini.value(kOpenSkyIntervalKey, s.opensky_interval_s).toInt(&ok);
+    if (ok && os_interval >= 90 && os_interval <= 3600)
+        s.opensky_interval_s = os_interval;
     const double max_alt = ini.value(kMaxAltKey, s.planes_max_alt_m).toDouble(&ok);
     if (ok && max_alt >= 1000.0 && max_alt <= 20'000.0)
         s.planes_max_alt_m = max_alt;
@@ -223,12 +288,15 @@ Result<void> Settings::save(const QString &file) const
     ini.setValue(kDxCallKey, dx_call);
     ini.setValue(kDxLocKey, dx_loc);
     ini.setValue(kBandKey, band);
+    writeDxHistory(ini, dx_history);
     ini.setValue(kMapProviderKey, map_provider);
     ini.setValue(kFeedUrlKey, feed_url);
     ini.setValue(kAcceptedTermsKey, accepted_terms);
     // an empty list is written as "none" so that it is not read as the default
     ini.setValue(kFeedsKey, feeds_enabled.isEmpty() ? QStringList{QStringLiteral("none")} : feeds_enabled);
     ini.setValue(kOpenSkyIdKey, opensky_client_id);
+    ini.setValue(kOpenSkyRadiusKey, opensky_radius_km);
+    ini.setValue(kOpenSkyIntervalKey, opensky_interval_s);
     ini.setValue(kMaxAltKey, planes_max_alt_m);
     ini.sync();
     if (ini.status() != QSettings::NoError)

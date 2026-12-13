@@ -8,12 +8,14 @@
 // (TileFetcher) and elevation downloads all run on their own threads.
 
 #include "jetsked/aircraft/nearest_planes.h"
+#include "jetsked/appcore/dx_history.h"
 #include "jetsked/appcore/path_controller.h"
 #include "jetsked/appcore/plane_controller.h"
 #include "jetsked/core/paths.h"
 #include "jetsked/core/settings.h"
 #include "jetsked/elevation/tile_store.h"
 #include "jetsked/gui/map_layers.h"
+#include "jetsked/gui/plane_view.h"
 #include "jetsked/planefeeds/feed_runner.h"
 
 #include <QMainWindow>
@@ -33,6 +35,7 @@ class QLineEdit;
 class QProgressBar;
 class QToolButton;
 class QAction;
+class QTableView;
 class QTableWidget;
 class QTimer;
 
@@ -71,6 +74,15 @@ private:
     void loadFields();
     void saveSettings();
 
+    /// DX history dock (UX.md rule 9).
+    void buildHistoryDock();
+    /// Record the DX call and locator in the tool bar, if both are valid.
+    void recordDx();
+    void refreshHistory();
+    /// Put the history entry \p row into the tool bar and show its path.
+    void restoreDx(int row);
+    void removeSelectedDx();
+
     /// (Re)open the local elevation tiles and restart the path worker on them.
     void openElevation();
     void restartPathController();
@@ -92,8 +104,11 @@ private:
 
     void showPath();
     void onPaths(const appcore::PathSet &set);
+    /// PlaneController's result on the GUI thread: only the chart's planes
+    /// (the map and the list come from m_plane_view).
     void onPlanes(const appcore::PlaneSnapshot &snapshot);
-    void refreshIdlePlanes();
+    /// Swap in the plane view the worker has ready (cheap: no per-plane work).
+    void showPlaneView();
 
     /// Download \p area in the background: first everything within 500 km
     /// of my station (usable at once), then the rest, nearest first. Tiles
@@ -104,11 +119,7 @@ private:
     [[nodiscard]] geo::GeoPoint stationCentre() const;
 
     /// A plane on the map or in the list, with its score if a path is shown.
-    struct ShownPlane {
-        PlaneInfo plane;
-        std::optional<aircraft::NearestPlane> score;
-    };
-    void showPlanes(std::vector<ShownPlane> planes);
+    using ShownPlane = gui::ShownPlane;
     void showPlaneInfo(const ShownPlane &plane, QPoint global_pos);
     void downloadVisibleArea();
     void showOptions();
@@ -117,11 +128,17 @@ private:
 
     Paths m_paths;
     Settings m_settings;
+    appcore::DxHistory m_dx_history; ///< saved as m_settings.dx_history
 
     // widgets
     gui::SlippyMapWidget *m_map = nullptr;
     gui::ElevationChart *m_chart = nullptr;
-    QTableWidget *m_planes_table = nullptr;
+    QTableView *m_planes_table = nullptr;
+    gui::PlaneTableModel *m_planes_model = nullptr;
+    QTableWidget *m_history_table = nullptr;
+    /// The rows of m_history_table; the history can be newer while a click
+    /// on the table is handled (the DX locator field records on focus loss).
+    std::vector<DxHistoryEntry> m_history_shown;
     QLineEdit *m_my_call = nullptr;
     QLineEdit *m_my_loc = nullptr;
     QLineEdit *m_dx_call = nullptr;
@@ -160,7 +177,9 @@ private:
     std::unique_ptr<appcore::PlaneController> m_plane_controller;
     QThread m_tile_thread;
     maps::TileFetcher *m_tiles = nullptr; ///< lives in m_tile_thread
-    QTimer *m_idle_planes = nullptr;      ///< planes on the map while no path is shown
+    /// Builds what the map and the plane list show, on its own thread; fed
+    /// by m_plane_controller (directly, from its thread), so stopped after it.
+    std::unique_ptr<gui::PlaneViewWorker> m_plane_view;
 
     // elevation download (status bar: label, progress, cancel)
     std::jthread m_download;
@@ -169,7 +188,8 @@ private:
     QProgressBar *m_download_bar = nullptr;
     bool m_download_cancelled = false; ///< by the user (not by closing the app)
 
-    std::vector<ShownPlane> m_shown; ///< in the list's order
+    /// What the map and the list show now (the list's order); clicks hit-test it.
+    std::shared_ptr<const gui::PlaneView> m_shown = std::make_shared<const gui::PlaneView>();
 
     std::uint64_t m_path_generation = 0;
     bool m_have_paths = false;

@@ -4,4 +4,5 @@
 # Sources of the slippy map widget, added to jetsked_gui.
 target_sources(jetsked_gui PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/map_layers.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/plane_view.cpp
     ${CMAKE_CURRENT_LIST_DIR}/slippy_map.cpp)
