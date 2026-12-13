@@ -55,6 +55,9 @@ pushed.
    `packaging/io.github.kareiva.JetSked.metainfo.xml`. Commit this.
 2. Tag the commit and push the tag:
    `git tag -a vX.Y.Z -m "JetSked X.Y.Z" && git push origin vX.Y.Z`.
+   Or create the release on GitHub's web page with a new `vX.Y.Z` tag: the
+   workflow then attaches the packages to that release and keeps its title
+   and notes.
 
 The workflow fails early if the tag does not match all three versions. It
 builds and tests a Fedora 44 RPM (from the spec) and a Debian 13 `.deb` (CPack),
