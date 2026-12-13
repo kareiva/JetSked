@@ -109,20 +109,6 @@ JN59 --band 144` and `horizon --loc KO24pq --band 432 --dist 50`. What is left:
       upstream's exported terrain profile into `epsilonMinFromProfile` and the
       horizon loop, with `Quirks::Upstream` where D20–D24 change a number.
 
-## Stage 5 — Stations
-
-Goal: a local station and QRV database with the upstream schema, filled only
-by the user; no shipped data.
-Exit: `jetsked-cli station set XX0AAA --loc JO50vs --height 10` and
-`station get` work. Can run in parallel with Stages 3–4.
-
-- [ ] `stations/station_db`: `Location`, `QRV` and LastUpdated tables
-      (`StationDatabase.cs`), find-or-create logic from `MapDlg.cs` (~3551–3640)
-      and best-case elevation (~3672). Fake callsigns in tests.
-- [ ] Default QRV per band (antenna height, gain, power) from upstream defaults.
-- [ ] Do not port `StationDatabaseUpdater` (password-protected zips, privacy
-      rules); record it in `docs/upstream-deviations.md`.
-
 ## Stage 6 — Aircraft and local feed (Milestone 4)
 
 Goal: aircraft reference data, a live plane cache, the readsb/dump1090/tar1090

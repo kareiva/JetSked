@@ -19,6 +19,7 @@ namespace {
 constexpr QLatin1StringView kVersionKey{"version"};
 constexpr QLatin1StringView kMirrorKey{"elevation/mirror"};
 constexpr QLatin1StringView kModelKey{"elevation/model"};
+constexpr QLatin1StringView kBestCaseKey{"path/best_case_elevation"};
 
 /// The URL as an https base ending in "/", or nullopt.
 std::optional<QString> normalizedMirror(const QString &text)
@@ -69,6 +70,7 @@ Result<Settings> Settings::load(const QString &file)
         s.elevation_model = model;
     else
         qCWarning(jetsked_core).noquote() << "ignoring unknown elevation model" << model;
+    s.best_case_elevation = ini.value(kBestCaseKey, s.best_case_elevation).toBool();
     return s;
 }
 
@@ -81,6 +83,7 @@ Result<void> Settings::save(const QString &file) const
     ini.setValue(kVersionKey, version);
     ini.setValue(kMirrorKey, elevation_mirror_url);
     ini.setValue(kModelKey, elevation_model);
+    ini.setValue(kBestCaseKey, best_case_elevation);
     ini.sync();
     if (ini.status() != QSettings::NoError)
         return fail(QStringLiteral("cannot write settings file %1").arg(file));

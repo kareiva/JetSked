@@ -3,5 +3,5 @@
 
 # Station and QRV database.
 jetsked_add_library(stations
-    SOURCES stations.cpp
-    DEPS JetSked::core Qt6::Sql PkgConfig::LIBZIP)
+    SOURCES stations.cpp station_db.cpp station_site.cpp
+    DEPS JetSked::core JetSked::elevation Qt6::Sql)

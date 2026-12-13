@@ -30,6 +30,10 @@ struct Settings {
     QString elevation_mirror_url = kDefaultElevationMirrorUrl;
     /// [elevation] model: "globe", "glo90" or "glo30".
     QString elevation_model = kDefaultElevationModel;
+    /// [path] best_case_elevation: a station known only by its locator is
+    /// placed on the highest point of its 6-character square
+    /// (upstream Path_BestCaseElevation, default on).
+    bool best_case_elevation = true;
 
     /// Reads `file`. A missing file yields defaults. Fails on unreadable files
     /// or a newer, unknown schema version.

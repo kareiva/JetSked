@@ -42,4 +42,7 @@ int runPath(const QStringList &args, QTextStream &out, QTextStream &err);
 /// `horizon --loc POS --band BAND`: the radio horizon for each whole degree.
 int runHorizon(const QStringList &args, QTextStream &out, QTextStream &err);
 
+/// `station set|get|list|delete`: the local station and QRV database.
+int runStation(const QStringList &args, QTextStream &out, QTextStream &err);
+
 } // namespace jetsked::cli

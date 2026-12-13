@@ -31,6 +31,7 @@ add_executable(jetsked_tests
     unit/test_propagation_horizon.cpp
     unit/test_propagation_math.cpp
     unit/test_propagation_path.cpp
+    unit/test_station_db.cpp
     unit/test_settings.cpp
     unit/test_units.cpp
     unit/test_worker.cpp
@@ -125,3 +126,19 @@ set_tests_properties(cli.horizon.usage PROPERTIES
 add_test(NAME cli.horizon.nodata COMMAND jetsked-cli horizon --loc KO24pq --band 432)
 set_tests_properties(cli.horizon.nodata PROPERTIES
     ENVIRONMENT "JETSKED_HOME=${_cli_home}" PASS_REGULAR_EXPRESSION "no glo90 data yet")
+
+# station: the Stage 5 exit check, in its own home so the tests do not share a database.
+set(_station_home "${CMAKE_CURRENT_BINARY_DIR}/cli-station-home")
+add_test(NAME cli.station.clean COMMAND ${CMAKE_COMMAND} -E rm -rf "${_station_home}")
+add_test(NAME cli.station.set COMMAND jetsked-cli station set XX0AAA --loc JO50vs --band 144 --height 10)
+add_test(NAME cli.station.get COMMAND jetsked-cli station get XX0AAA)
+add_test(NAME cli.station.missing COMMAND jetsked-cli station get XX9ZZZ)
+set_tests_properties(cli.station.set cli.station.get cli.station.missing PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_station_home}")
+set_tests_properties(cli.station.clean PROPERTIES FIXTURES_SETUP station_db)
+set_tests_properties(cli.station.set PROPERTIES FIXTURES_REQUIRED station_db FIXTURES_SETUP station_row
+    PASS_REGULAR_EXPRESSION "saved XX0AAA at JO50VS")
+set_tests_properties(cli.station.get PROPERTIES FIXTURES_REQUIRED station_row
+    PASS_REGULAR_EXPRESSION "locator: +JO50VS.*144M +antenna 10.0 m")
+set_tests_properties(cli.station.missing PROPERTIES FIXTURES_REQUIRED station_db
+    PASS_REGULAR_EXPRESSION "XX9ZZZ is not in the station database")
