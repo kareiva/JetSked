@@ -199,9 +199,12 @@ Independent items:
 - [ ] Run `.github/workflows/release.yml` once by hand (`workflow_dispatch`
       dry run; the `.deb` was never built locally), then install both
       artifacts in clean Fedora 44 and Debian 13 systems and start `jetsked`
-      and `jetsked-cli` to catch missing runtime dependencies.
-- [ ] **(human)** Decide whether release packages and `SHA256SUMS` get
-      signed (GPG or Sigstore), and with which key.
+      and `jetsked-cli` to catch missing runtime dependencies. Also start the
+      standalone tarball and AppImage on a desktop session (X11 and Wayland)
+      of a distribution other than Debian; CI only starts them offscreen.
+- [ ] **(human)** Create the release signing key and add the repository
+      secrets `JETSKED_GPG_PRIVATE_KEY` and `JETSKED_GPG_PASSPHRASE`; tag
+      builds fail without them.
 - [ ] **(human)** Choose where packages are published: a Fedora COPR, a Debian
       repository and/or Flathub.
 

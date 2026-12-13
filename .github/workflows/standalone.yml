@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 The JetSked contributors
+#
+# Standalone x86_64 package: jetsked and jetsked-cli with their shared
+# libraries and Qt plugins bundled (linuxdeploy), as
+#   jetsked-<version>-x86_64.tar.gz      both programs, run from the directory
+#   JetSked-<version>-x86_64.AppImage    the GUI as a single file
+# Built on Debian 13, the supported distribution with the oldest glibc, so it
+# runs on Linux systems with glibc >= Debian 13's. glibc, X11/Wayland client
+# libraries, fontconfig and D-Bus come from the system (linuxdeploy's
+# excludelist); everything else ships in the package.
+#
+# Called by release.yml with the tag's version. Run by hand it is a dry run,
+# versioned from the newest v* tag, that uploads the files as an artifact.
+#
+# The bundling tools are pinned to a release and checked against SHA-256
+# hashes. They run only here, inside the container.
+
+name: Standalone
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: X.Y.Z from the release tag
+        type: string
+        required: true
+      prerelease:
+        description: pre-release identifier (e.g. rc1), empty for a final release
+        type: string
+        required: false
+        default: ''
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # linuxdeploy 1-alpha-20251107-1 (hash also published by GitHub)
+  LINUXDEPLOY_URL: https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
+  LINUXDEPLOY_SHA256: c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d
+  # linuxdeploy-plugin-qt 1-alpha-20250213-1
+  PLUGIN_QT_URL: https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage
+  PLUGIN_QT_SHA256: 15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724
+  # linuxdeploy-plugin-appimage 1-alpha-20250213-1
+  PLUGIN_APPIMAGE_URL: https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-appimage-x86_64.AppImage
+  PLUGIN_APPIMAGE_SHA256: 992d502a248e14ab185448ddf6f6e7d25558cb84d4623c354c3af350c25fccb3
+
+jobs:
+  bundle:
+    name: Standalone x86_64
+    runs-on: ubuntu-latest   # host only; the build runs in the distro container
+    container: debian:trixie
+    steps:
+      - name: Install dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends \
+            git ca-certificates curl file cmake ninja-build g++ pkg-config \
+            qt6-base-dev qt6-base-dev-tools qt6-httpserver-dev qt6-websockets-dev qt6-charts-dev \
+            qt6-serialport-dev qtkeychain-qt6-dev qt6-wayland \
+            libhamlib-dev libzip-dev libzstd-dev libsqlite3-dev libqt6sql6-sqlite catch2
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false   # AirScout/ is reference only and never built
+          persist-credentials: false
+          fetch-depth: 0      # tags, for the dry run's version
+
+      - name: Version
+        id: version
+        env:
+          IN_VERSION: ${{ inputs.version }}
+          IN_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          if [ -n "$IN_VERSION" ]; then
+            full="$IN_VERSION${IN_PRERELEASE:+-$IN_PRERELEASE}"
+          else
+            git config --global --add safe.directory "$GITHUB_WORKSPACE"
+            tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || echo v0.0.0)
+            full="${tag#v}"
+            echo "Dry run as $full"
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+
+      - name: Configure
+        run: |
+          cmake --preset release -DCMAKE_INSTALL_PREFIX=/usr \
+            -DJETSKED_VERSION="${{ steps.version.outputs.full }}"
+      - name: Build
+        run: cmake --build --preset release
+      - name: Test
+        run: ctest --test-dir build/release --output-on-failure
+        env:
+          QT_QPA_PLATFORM: offscreen
+      - name: Install into the AppDir
+        run: DESTDIR="$PWD/AppDir" cmake --install build/release
+
+      - name: Fetch the bundling tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools"
+          cd "$RUNNER_TEMP/tools"
+          fetch() {   # url sha256 name
+            curl -fsSL --retry 3 -o "$3" "$1"
+            echo "$2  $3" | sha256sum -c -
+            chmod +x "$3"
+          }
+          fetch "$LINUXDEPLOY_URL" "$LINUXDEPLOY_SHA256" linuxdeploy-x86_64.AppImage
+          fetch "$PLUGIN_QT_URL" "$PLUGIN_QT_SHA256" linuxdeploy-plugin-qt-x86_64.AppImage
+          fetch "$PLUGIN_APPIMAGE_URL" "$PLUGIN_APPIMAGE_SHA256" linuxdeploy-plugin-appimage-x86_64.AppImage
+          echo "$PWD" >> "$GITHUB_PATH"
+
+      # Qt plugins beyond plugin-qt's defaults: Wayland next to xcb, offscreen
+      # for headless use (and the smoke test). sqldrivers (QSQLITE), image
+      # formats and the TLS backends come with QtSql/QtGui/QtNetwork.
+      - name: Bundle (AppImage and tarball)
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1   # no FUSE in containers
+          EXTRA_PLATFORM_PLUGINS: libqwayland-egl.so;libqwayland-generic.so;libqoffscreen.so
+          VERSION: ${{ steps.version.outputs.full }}
+          LDAI_OUTPUT: JetSked-${{ steps.version.outputs.full }}-x86_64.AppImage
+        run: |
+          export QMAKE=/usr/lib/qt6/bin/qmake
+          [ -x "$QMAKE" ] || QMAKE=$(command -v qmake6)
+          linuxdeploy-x86_64.AppImage --appdir AppDir \
+            --executable AppDir/usr/bin/jetsked \
+            --executable AppDir/usr/bin/jetsked-cli \
+            --desktop-file AppDir/usr/share/applications/io.github.kareiva.JetSked.desktop \
+            --icon-file AppDir/usr/share/icons/hicolor/scalable/apps/io.github.kareiva.JetSked.svg \
+            --plugin qt --output appimage
+
+          name="jetsked-${VERSION}-x86_64"
+          mkdir dist
+          cp -a AppDir/usr "$name"
+          cp COPYING NOTICE THIRD_PARTY.md "$name/"
+          tar -czf "dist/$name.tar.gz" "$name"
+          mv "$LDAI_OUTPUT" dist/
+          ls -l dist
+
+      - name: Smoke test
+        env:
+          VERSION: ${{ steps.version.outputs.full }}
+        run: |
+          cd "$RUNNER_TEMP"
+          rm -rf smoke && mkdir smoke && cd smoke
+          tar -xzf "$GITHUB_WORKSPACE/dist/jetsked-${VERSION}-x86_64.tar.gz"
+          dir="jetsked-${VERSION}-x86_64"
+
+          missing=$(ldd "$dir/bin/jetsked" "$dir/bin/jetsked-cli" | grep 'not found' || true)
+          if [ -n "$missing" ]; then echo "::error::unresolved libraries:"; echo "$missing"; exit 1; fi
+
+          out=$("$dir/bin/jetsked-cli" --version); echo "$out"
+          case "$out" in *"$VERSION"*) ;; *) echo "::error::jetsked-cli --version does not say $VERSION"; exit 1 ;; esac
+
+          start() {   # runs for 5 s; exit 124 (killed by timeout) is success
+            local rc=0
+            JETSKED_HOME="$(mktemp -d)" QT_QPA_PLATFORM=offscreen timeout 5 "$@" || rc=$?
+            if [ "$rc" != 124 ]; then echo "::error::$* exited with $rc"; exit 1; fi
+          }
+          start "$dir/bin/jetsked"
+          start "$GITHUB_WORKSPACE/dist/JetSked-${VERSION}-x86_64.AppImage" --appimage-extract-and-run
+          echo "tarball and AppImage start"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: standalone-x86_64
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14

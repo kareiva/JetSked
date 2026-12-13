@@ -70,6 +70,20 @@ its packages sort before the final `X.Y.Z`. Running the workflow by hand
 (`workflow_dispatch`) is a dry run: it uploads the packages as workflow
 artifacts and creates no release.
 
+## Standalone package
+
+Each release also has a standalone x86_64 build for other Linux
+distributions, with its libraries and Qt plugins bundled. It needs glibc 2.41
+or newer (Debian 13's) and the system's X11 or Wayland, fontconfig and D-Bus.
+
+- `jetsked-X.Y.Z-x86_64.tar.gz`: extract it and run `bin/jetsked` or
+  `bin/jetsked-cli` from the extracted directory.
+- `JetSked-X.Y.Z-x86_64.AppImage`: `chmod +x` it and run it; it starts the
+  GUI. For `jetsked-cli`, use the tarball.
+
+These are built by `.github/workflows/standalone.yml`, which the release
+workflow calls.
+
 ## Where JetSked keeps its files
 
 | What | Where |

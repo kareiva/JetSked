@@ -24,6 +24,16 @@ Qt HttpServer and Qt Charts are GPL-3.0 only in their open-source edition,
 which is compatible with JetSked's GPL-3.0-only licence. They would block any
 future move to a more permissive licence.
 
+## Standalone package (`.github/workflows/standalone.yml`)
+
+The standalone tarball and AppImage redistribute the Debian 13 builds of the
+libraries above (Qt 6 under LGPL-3.0, hamlib under LGPL-2.1+, QtKeychain,
+libzip, zstd, SQLite, zlib) as shared libraries, so they can be replaced or
+relinked. Their corresponding source is the Debian 13 source packages of the
+same versions. The bundling tools (linuxdeploy, linuxdeploy-plugin-qt,
+linuxdeploy-plugin-appimage; MIT) are not shipped, only the AppImage runtime
+that appimagetool embeds (MIT).
+
 ## Web UI assets (upstream `AirScout/AirScout/wwwroot/`), audited 2026-12-12
 
 The upstream web UI is DL2ALF's code on top of the CoreUI free admin template.

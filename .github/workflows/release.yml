@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 The JetSked contributors
 #
-# Release: build the Fedora 44 RPM and the Debian 13 .deb for a version tag,
-# then create the GitHub Release and attach both packages and SHA256SUMS.
+# Release: build the Fedora 44 RPM, the Debian 13 .deb and the standalone
+# x86_64 tarball and AppImage (standalone.yml) for a version tag, then create
+# the GitHub Release and attach them with SHA256SUMS.
 #
 # Tags: vX.Y.Z is a final release. vX.Y.Z-<id> (SemVer pre-release, <id> made
 # of [0-9A-Za-z.], e.g. v0.2.0-rc1) is published as a GitHub pre-release; its
@@ -201,9 +202,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  standalone:
+    name: Standalone
+    needs: check
+    uses: ./.github/workflows/standalone.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+      prerelease: ${{ needs.check.outputs.prerelease }}
+
   release:
     name: GitHub Release
-    needs: [check, rpm, deb]
+    needs: [check, rpm, deb, standalone]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
@@ -219,7 +228,7 @@ jobs:
       - name: Write SHA256SUMS
         run: |
           cd dist
-          sha256sum -- *.rpm *.deb > SHA256SUMS
+          sha256sum -- *.rpm *.deb *.tar.gz *.AppImage > SHA256SUMS
           cat SHA256SUMS
 
       - name: Sign SHA256SUMS
@@ -244,6 +253,8 @@ jobs:
           subject-path: |
             dist/*.rpm
             dist/*.deb
+            dist/*.tar.gz
+            dist/*.AppImage
 
       - name: Create the release
         env:
