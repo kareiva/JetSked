@@ -36,6 +36,7 @@ add_executable(jetsked_tests
     unit/test_online_feeds.cpp
     unit/test_wintest_message.cpp
     unit/test_wintest_dispatcher.cpp
+    unit/test_kst_chat.cpp
     unit/test_nearest_service.cpp
     unit/test_propagation_cache.cpp
     unit/test_propagation_horizon.cpp

@@ -88,3 +88,29 @@ and `ScoutBase.Stations/StationDatabaseUpdater.cs`.
   source must pass rule 4.
 - **Upload or registration**, if DL2ALF ever provides HTTPS: not decided.
   Rule 3 applies until then, so it is not implemented.
+
+## ON4KST chat
+
+**Status: pending maintainer approval.** Added with the chat tab under the
+map (`src/net/kst/`, `src/app/gui/chat/`).
+
+- **What is sent, and to whom.** To the ON4KST server
+  (`www.on4kst.org`, TCP port 23001; Options ▸ Chat, or `[chat]` in
+  `jetsked.ini` for the host and port): the user's ON4KST call and
+  password, the chat room, the client name `JetSked <version>`, the
+  messages the user types, and a keepalive. Nothing about other stations
+  is sent. ON4KST already holds the user's locator from their account;
+  JetSked does not send it.
+- **Rule 1.** JetSked connects only when the user presses Connect on the
+  chat tab. It never connects at start-up. After an unexpected drop it
+  reconnects until the user disconnects, and after a rejected login it stays
+  offline.
+- **No encryption.** ON4KST has no TLS, so the password and the messages
+  cross the network as plain text. Options ▸ Chat says so and advises a
+  password that is not used anywhere else. The password is kept in the
+  desktop keyring (UX.md rule 6) and is never logged.
+- **Received data.** The room's user list (call, name, locator) and its
+  messages are kept in memory only, for the session. Nothing is written to
+  the station database or to disk.
+- **Protocol source.** ON4KST publishes no protocol document. The frame
+  layouts follow the GPL-3.0 client KST4Contest (DO5AMF). No code was copied.

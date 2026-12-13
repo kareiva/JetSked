@@ -18,6 +18,7 @@ target_link_libraries(jetsked_gui
 include(${CMAKE_CURRENT_SOURCE_DIR}/gui/map/sources.cmake)     # slippy map (Stage 8)
 include(${CMAKE_CURRENT_SOURCE_DIR}/gui/charts/sources.cmake)  # elevation chart (Stage 9)
 include(${CMAKE_CURRENT_SOURCE_DIR}/gui/dialogs/sources.cmake) # dialogs and wizard (Stage 9)
+include(${CMAKE_CURRENT_SOURCE_DIR}/gui/chat/sources.cmake)    # ON4KST chat tab
 
 jetsked_add_executable(jetsked
     SOURCES main.cpp mainwindow.cpp mainwindow.h

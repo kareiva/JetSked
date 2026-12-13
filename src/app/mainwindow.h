@@ -16,6 +16,7 @@
 #include "jetsked/elevation/tile_store.h"
 #include "jetsked/gui/map_layers.h"
 #include "jetsked/gui/plane_view.h"
+#include "jetsked/net/kst/client.h"
 #include "jetsked/planefeeds/feed_runner.h"
 
 #include <QMainWindow>
@@ -49,6 +50,7 @@ class TileFetcher;
 namespace jetsked::gui {
 class ElevationChart;
 class KeychainSecretStore;
+class KstChatWidget;
 class SlippyMapWidget;
 } // namespace jetsked::gui
 
@@ -100,7 +102,18 @@ private:
     void mergeFeeds();
     void updateFeedStatus();
     void syncFeedActions();
-    void showOptionsAt(bool feeds_page, const QString &switch_on = {});
+    enum class OptionsPage : std::uint8_t { General, Feeds, Chat };
+    void showOptionsAt(OptionsPage page, const QString &switch_on = {});
+
+    /// ON4KST chat: connect with the login from Options and the keyring;
+    /// \p password: a new one not yet in the keyring. If the call or the
+    /// password is missing and \p ask, open Options on the Chat page and
+    /// connect when it is accepted (UX.md rule 4).
+    void connectChat(const std::optional<QString> &password = std::nullopt, bool ask = true);
+    /// The chat client's settings changed in Options: reconnect if connected.
+    void reconnectChatIfNeeded(const Settings &before, const std::optional<QString> &password);
+    /// Own call and locator for the chat tab's highlights and distances.
+    void updateChatStation();
     void applyMapProvider(const QString &key);
 
     void showPath();
@@ -181,6 +194,11 @@ private:
     std::unique_ptr<appcore::PathController> m_path_controller;
     std::unique_ptr<appcore::PlaneController> m_plane_controller;
     QThread m_tile_thread;
+    QThread m_chat_thread;
+    net::kst::Client *m_kst = nullptr; ///< lives in m_chat_thread
+    gui::KstChatWidget *m_chat = nullptr;
+    net::kst::Client::State m_chat_state = net::kst::Client::State::Offline;
+    bool m_chat_connect_pending = false;  ///< Options was opened by Connect
     maps::TileFetcher *m_tiles = nullptr; ///< lives in m_tile_thread
     /// Builds what the map and the plane list show, on its own thread; fed
     /// by m_plane_controller (directly, from its thread), so stopped after it.

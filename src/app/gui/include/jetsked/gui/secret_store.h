@@ -22,6 +22,7 @@ inline constexpr QLatin1StringView kSecretService{"io.github.kareiva.JetSked"};
 namespace secret_keys {
 inline constexpr QLatin1StringView kThunderforestApiKey{"map/thunderforest_api_key"};
 inline constexpr QLatin1StringView kOpenSkyClientSecret{"planefeeds/opensky/client_secret"};
+inline constexpr QLatin1StringView kKstPassword{"chat/on4kst/password"};
 } // namespace secret_keys
 
 class SecretStore {
@@ -76,8 +77,12 @@ private:
 struct SecretChanges {
     std::optional<QString> thunderforest_api_key;
     std::optional<QString> opensky_client_secret;
+    std::optional<QString> kst_password;
 
-    [[nodiscard]] bool empty() const noexcept { return !thunderforest_api_key && !opensky_client_secret; }
+    [[nodiscard]] bool empty() const noexcept
+    {
+        return !thunderforest_api_key && !opensky_client_secret && !kst_password;
+    }
     bool operator==(const SecretChanges &) const = default;
 };
 

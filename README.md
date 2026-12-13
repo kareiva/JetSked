@@ -102,6 +102,10 @@ directories in use.
 JetSked contacts no server on its own. Every network feature is listed with
 its destination in [`docs/privacy.md`](docs/privacy.md).
 
+The ON4KST chat tab connects to `www.on4kst.org` only when you press Connect.
+It sends your ON4KST call, your password and your messages **unencrypted**,
+because ON4KST offers no TLS.
+
 ## Contributing
 
 Read [`AGENTS.md`](AGENTS.md): it holds the project rules for humans and

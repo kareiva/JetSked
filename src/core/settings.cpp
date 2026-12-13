@@ -47,6 +47,10 @@ constexpr QLatin1StringView kOpenSkyIdKey{"planes/opensky_client_id"};
 constexpr QLatin1StringView kOpenSkyRadiusKey{"planes/opensky_radius_km"};
 constexpr QLatin1StringView kOpenSkyIntervalKey{"planes/opensky_interval_s"};
 constexpr QLatin1StringView kMaxAltKey{"planes/max_alt_m"};
+constexpr QLatin1StringView kChatCallKey{"chat/kst_call"};
+constexpr QLatin1StringView kChatCategoryKey{"chat/kst_category"};
+constexpr QLatin1StringView kChatHostKey{"chat/kst_host"};
+constexpr QLatin1StringView kChatPortKey{"chat/kst_port"};
 
 /// "south,west,north,east" in the C locale, or nothing if malformed.
 std::optional<geo::GeoRect> areaFrom(const QString &text)
@@ -256,6 +260,17 @@ Result<Settings> Settings::load(const QString &file)
     const double max_alt = ini.value(kMaxAltKey, s.planes_max_alt_m).toDouble(&ok);
     if (ok && max_alt >= 1000.0 && max_alt <= 20'000.0)
         s.planes_max_alt_m = max_alt;
+
+    s.kst_call = callOrEmpty(ini.value(kChatCallKey).toString());
+    const int category = ini.value(kChatCategoryKey, s.kst_category).toInt(&ok);
+    if (ok && category >= 1 && category <= 12)
+        s.kst_category = category;
+    const QString host = ini.value(kChatHostKey, s.kst_host).toString().trimmed();
+    if (!host.isEmpty() && !host.contains(u' ') && !host.contains(u'/'))
+        s.kst_host = host;
+    else
+        qCWarning(jetsked_core).noquote() << "ignoring invalid ON4KST host" << host;
+    s.kst_port = port(ini, kChatPortKey, s.kst_port);
     return s;
 }
 
@@ -298,6 +313,10 @@ Result<void> Settings::save(const QString &file) const
     ini.setValue(kOpenSkyRadiusKey, opensky_radius_km);
     ini.setValue(kOpenSkyIntervalKey, opensky_interval_s);
     ini.setValue(kMaxAltKey, planes_max_alt_m);
+    ini.setValue(kChatCallKey, kst_call);
+    ini.setValue(kChatCategoryKey, kst_category);
+    ini.setValue(kChatHostKey, kst_host);
+    ini.setValue(kChatPortKey, kst_port);
     ini.sync();
     if (ini.status() != QSettings::NoError)
         return fail(QStringLiteral("cannot write settings file %1").arg(file));

@@ -3,9 +3,11 @@
 
 #include "jetsked/gui/options_dialog.h"
 
+#include "jetsked/core/callsign.h"
 #include "jetsked/core/maidenhead.h"
 #include "jetsked/elevation/downloader.h"
 #include "jetsked/elevation/model.h"
+#include "jetsked/net/kst/protocol.h"
 #include "jetsked/planefeeds/opensky_feed.h"
 
 #include <QCheckBox>
@@ -17,8 +19,10 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSpinBox>
 #include <QTabWidget>
+#include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -61,12 +65,27 @@ bool isWebAddress(const QString &address)
 
 namespace {
 
+/// How long a secret field waits for the keyring before it unlocks anyway.
+constexpr std::chrono::seconds kKeyringTimeout{10};
+
 QLabel *note(const QString &text, QWidget *parent)
 {
     auto *l = new QLabel(text, parent);
     l->setWordWrap(true);
     l->setTextFormat(Qt::PlainText);
     return l;
+}
+
+// A tab page inside a scroll area. Without it a page taller than the dialog
+// is squeezed, and word-wrapped notes are drawn over each other.
+QScrollArea *scrollable(QWidget *page, QWidget *parent)
+{
+    auto *area = new QScrollArea(parent);
+    area->setFrameShape(QFrame::NoFrame);
+    area->setWidgetResizable(true);
+    area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    area->setWidget(page);
+    return area;
 }
 
 QSpinBox *portBox(quint16 value, QWidget *parent)
@@ -88,11 +107,13 @@ OptionsDialog::OptionsDialog(const Settings &settings, SecretStore &secrets, QWi
     setLocale(QLocale::c()); // numbers in the C locale (AGENTS.md §2)
     auto *layout = new QVBoxLayout(this);
     m_tabs = new QTabWidget(this);
-    m_tabs->addTab(elevationPage(settings), tr("&Elevation"));
-    m_tabs->addTab(serverPage(settings), tr("&Server"));
-    m_tabs->addTab(mapPage(), tr("&Map"));
-    m_feeds_page = feedsPage(settings);
+    m_tabs->addTab(scrollable(elevationPage(settings), m_tabs), tr("&Elevation"));
+    m_tabs->addTab(scrollable(serverPage(settings), m_tabs), tr("&Server"));
+    m_tabs->addTab(scrollable(mapPage(), m_tabs), tr("&Map"));
+    m_feeds_page = scrollable(feedsPage(settings), m_tabs);
     m_tabs->addTab(m_feeds_page, tr("&Plane Feeds"));
+    m_chat_page = scrollable(chatPage(settings), m_tabs);
+    m_tabs->addTab(m_chat_page, tr("&Chat"));
     layout->addWidget(m_tabs, 1);
 
     m_keyring_status = new QLabel(this);
@@ -112,7 +133,7 @@ OptionsDialog::OptionsDialog(const Settings &settings, SecretStore &secrets, QWi
     connect(m_buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(m_buttons);
 
-    for (const QLineEdit *e : {m_mirror, m_server_name, m_web_address, m_receiver_url, m_os_id})
+    for (const QLineEdit *e : {m_mirror, m_server_name, m_web_address, m_receiver_url, m_os_id, m_kst_call})
         connect(e, &QLineEdit::textChanged, this, &OptionsDialog::updateState);
     for (const QCheckBox *b : {m_use_receiver, m_use_adsblol, m_use_opensky})
         connect(b, &QCheckBox::toggled, this, &OptionsDialog::updateState);
@@ -122,8 +143,16 @@ OptionsDialog::OptionsDialog(const Settings &settings, SecretStore &secrets, QWi
 
     loadSecret(m_tf, QString(secret_keys::kThunderforestApiKey));
     loadSecret(m_os, QString(secret_keys::kOpenSkyClientSecret));
+    loadSecret(m_kst, QString(secret_keys::kKstPassword));
+    // never leave a secret field locked: the keyring may not answer at all
+    m_keyring_timer = new QTimer(this);
+    m_keyring_timer->setSingleShot(true);
+    m_keyring_timer->setInterval(kKeyringTimeout);
+    connect(m_keyring_timer, &QTimer::timeout, this, &OptionsDialog::keyringTimedOut);
+    if (!m_tf.edit->isEnabled() || !m_os.edit->isEnabled() || !m_kst.edit->isEnabled())
+        m_keyring_timer->start();
     updateState();
-    resize(560, 420);
+    resize(600, 600);
 }
 
 QWidget *OptionsDialog::elevationPage(const Settings &s)
@@ -254,6 +283,36 @@ void OptionsDialog::showFeedsPage()
     m_tabs->setCurrentWidget(m_feeds_page);
 }
 
+QWidget *OptionsDialog::chatPage(const Settings &s)
+{
+    auto *page = new QWidget(this);
+    auto *form = new QFormLayout(page);
+    form->addRow(
+        note(tr("The ON4KST chat for VHF and up. JetSked connects only when you press Connect on the "
+                "Chat tab under the map, and stays connected until you disconnect."),
+             page));
+    m_kst_call = new QLineEdit(s.kst_call, page);
+    m_kst_call->setPlaceholderText(s.my_call.isEmpty() ? tr("my call") : s.my_call);
+    form->addRow(tr("ON4KST &call:"), m_kst_call);
+    m_kst_password = secretEdit(m_kst, page);
+    form->addRow(tr("ON4KST pass&word:"), m_kst_password);
+    m_kst_room = new QComboBox(page);
+    for (int c = net::kst::kMinCategory; c <= net::kst::kMaxCategory; ++c)
+        m_kst_room->addItem(net::kst::categoryName(c), c);
+    m_kst_room->setCurrentIndex(std::max(0, m_kst_room->findData(s.kst_category)));
+    form->addRow(tr("Chat &room:"), m_kst_room);
+    form->addRow(note(tr("Register the call and password at on4kst.org. The password is kept in the desktop "
+                         "keyring. ON4KST does not encrypt the connection: the password and your messages "
+                         "cross the network as plain text, so do not use a password you use elsewhere."),
+                      page));
+    return page;
+}
+
+void OptionsDialog::showChatPage()
+{
+    m_tabs->setCurrentWidget(m_chat_page);
+}
+
 QLineEdit *OptionsDialog::secretEdit(SecretField &field, QWidget *parent)
 {
     auto *edit = new QLineEdit(parent);
@@ -278,6 +337,23 @@ void OptionsDialog::loadSecret(SecretField &field, const QString &key)
             m_keyring_status->show();
         }
     });
+}
+
+void OptionsDialog::keyringTimedOut()
+{
+    bool waiting = false;
+    for (const SecretField *field : {&m_tf, &m_os, &m_kst}) {
+        if (field->edit->isEnabled())
+            continue;
+        waiting = true;
+        field->edit->setEnabled(true);
+        field->edit->setPlaceholderText(tr("not read from the keyring"));
+    }
+    if (!waiting)
+        return;
+    m_keyring_status->setText(tr("The desktop keyring did not answer. Secrets stored there are not shown; "
+                                 "a secret you enter here replaces the stored one."));
+    m_keyring_status->show();
 }
 
 std::optional<QString> OptionsDialog::changed(const SecretField &field)
@@ -313,12 +389,16 @@ Settings OptionsDialog::settings() const
         s.feeds_enabled.push_back(QStringLiteral("adsblol"));
     if (m_use_opensky->isChecked() && openSkyComplete())
         s.feeds_enabled.push_back(QStringLiteral("opensky"));
+    s.kst_call = m_kst_call->text().trimmed().toUpper();
+    s.kst_category = m_kst_room->currentData().toInt();
     return s;
 }
 
 SecretChanges OptionsDialog::secretChanges() const
 {
-    return SecretChanges{.thunderforest_api_key = changed(m_tf), .opensky_client_secret = changed(m_os)};
+    return SecretChanges{.thunderforest_api_key = changed(m_tf),
+                         .opensky_client_secret = changed(m_os),
+                         .kst_password = changed(m_kst)};
 }
 
 std::optional<QString> OptionsDialog::inputError() const
@@ -337,6 +417,9 @@ std::optional<QString> OptionsDialog::inputError() const
     }
     if (m_os_id->text().trimmed().contains(u' '))
         return tr("The OpenSky client ID has no spaces.");
+    if (const QString call = m_kst_call->text().trimmed();
+        !call.isEmpty() && !callsign::isValid(call.toStdString()))
+        return tr("The ON4KST call is not a valid call.");
     return std::nullopt;
 }
 

@@ -23,6 +23,7 @@ class QLabel;
 class QLineEdit;
 class QSpinBox;
 class QTabWidget;
+class QTimer;
 QT_END_NAMESPACE
 
 namespace jetsked::gui {
@@ -61,9 +62,18 @@ public:
     [[nodiscard]] QSpinBox *openSkyRadiusBox() const noexcept { return m_os_radius; }
     [[nodiscard]] QSpinBox *openSkyIntervalBox() const noexcept { return m_os_interval; }
     [[nodiscard]] QLabel *openSkyEstimateLabel() const noexcept { return m_os_estimate; }
+    /// Fires when the keyring has not answered in time; it then enables the
+    /// secret fields still waiting.
+    [[nodiscard]] QTimer *keyringTimer() const noexcept { return m_keyring_timer; }
+    [[nodiscard]] QLabel *keyringStatusLabel() const noexcept { return m_keyring_status; }
 
     /// Open the dialog on the Plane Feeds page.
     void showFeedsPage();
+    /// Open the dialog on the Chat page.
+    void showChatPage();
+    [[nodiscard]] QLineEdit *kstCallEdit() const noexcept { return m_kst_call; }
+    [[nodiscard]] QLineEdit *kstPasswordEdit() const noexcept { return m_kst_password; }
+    [[nodiscard]] QComboBox *kstRoomCombo() const noexcept { return m_kst_room; }
 
     void accept() override;
 
@@ -79,8 +89,10 @@ private:
     QWidget *serverPage(const Settings &s);
     QWidget *mapPage();
     QWidget *feedsPage(const Settings &s);
+    QWidget *chatPage(const Settings &s);
     QLineEdit *secretEdit(SecretField &field, QWidget *parent);
     void loadSecret(SecretField &field, const QString &key);
+    void keyringTimedOut();
     void updateState();
     void updateOpenSkyEstimate();
     [[nodiscard]] bool receiverComplete() const;
@@ -113,8 +125,14 @@ private:
     QLabel *m_opensky_note = nullptr;
     SecretField m_tf;
     SecretField m_os;
+    SecretField m_kst;
+    QWidget *m_chat_page = nullptr;
+    QLineEdit *m_kst_call = nullptr;
+    QLineEdit *m_kst_password = nullptr;
+    QComboBox *m_kst_room = nullptr;
     QLabel *m_error = nullptr;
     QLabel *m_keyring_status = nullptr;
+    QTimer *m_keyring_timer = nullptr;
     QDialogButtonBox *m_buttons = nullptr;
 };
 

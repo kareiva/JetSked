@@ -3,4 +3,5 @@
 #
 # Sources of the elevation/propagation chart, added to jetsked_gui:
 # target_sources(jetsked_gui PRIVATE ${CMAKE_CURRENT_LIST_DIR}/file.cpp)
-target_sources(jetsked_gui PRIVATE ${CMAKE_CURRENT_LIST_DIR}/elevation_chart.cpp)
+target_sources(jetsked_gui PRIVATE ${CMAKE_CURRENT_LIST_DIR}/elevation_chart.cpp
+                                   ${CMAKE_CURRENT_LIST_DIR}/tab_action.cpp)

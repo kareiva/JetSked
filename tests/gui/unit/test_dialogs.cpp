@@ -10,20 +10,24 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QApplication>
 #include <QChartView>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPointer>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSpinBox>
 #include <QTabWidget>
+#include <QTimer>
 
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <vector>
 
 using namespace jetsked;
 using namespace jetsked::gui;
@@ -44,6 +48,34 @@ void type(QLineEdit *edit, const QString &text)
     edit->selectAll();
     edit->insert(text);
 }
+
+/// A keyring that does not answer until told to, like QtKeychain did when a
+/// read callback opened the options dialog: its job queue then stalled.
+class SilentSecretStore final : public SecretStore {
+public:
+    void read(const QString &key, QObject *context, ReadCallback done) override
+    {
+        m_pending.push_back({key, context, std::move(done)});
+    }
+    void write(const QString & /*key*/, const QString & /*value*/, QObject * /*context*/,
+               WriteCallback /*done*/) override
+    {}
+    /// Answer the pending read of \p key.
+    void answer(const QString &key, const std::optional<QString> &value)
+    {
+        for (const Pending &p : m_pending)
+            if (p.key == key && p.context)
+                p.done(value, {});
+    }
+
+private:
+    struct Pending {
+        QString key;
+        QPointer<QObject> context;
+        ReadCallback done;
+    };
+    std::vector<Pending> m_pending;
+};
 
 } // namespace
 
@@ -76,6 +108,103 @@ TEST_CASE("feed disclaimer needs explicit acceptance", "[gui][dialogs]")
         d.declineButton()->click();
         CHECK_FALSE(d.acceptance());
     }
+}
+
+TEST_CASE("options notes get the height their text needs", "[gui][dialogs]")
+{
+    // A page taller than the dialog used to squeeze its word-wrapped notes
+    // into lines drawn over each other; the pages now scroll instead.
+    Settings s;
+    s.feeds_enabled = QStringList{QStringLiteral("opensky")};
+    MemorySecretStore secrets;
+    OptionsDialog d(s, secrets);
+    d.resize(560, 420);
+    d.show();
+    for (int i = 0; i < d.tabs()->count(); ++i) {
+        d.tabs()->setCurrentIndex(i);
+        QApplication::processEvents();
+        for (const QLabel *l : d.tabs()->currentWidget()->findChildren<QLabel *>()) {
+            if (!l->wordWrap() || !l->isVisibleTo(d.tabs()->currentWidget()) || l->text().isEmpty())
+                continue;
+            INFO(d.tabs()->tabText(i).toStdString() << ": " << l->text().toStdString());
+            CHECK(l->height() >= l->heightForWidth(l->width()));
+        }
+    }
+    if (const QByteArray shot = qgetenv("JETSKED_SHOT"); !shot.isEmpty()) {
+        d.showFeedsPage();
+        QApplication::processEvents();
+        d.grab().save(QString::fromLocal8Bit(shot));
+    }
+}
+
+TEST_CASE("options dialog edits the ON4KST login", "[gui][dialogs]")
+{
+    Settings s;
+    s.my_call = QStringLiteral("XX0AAA");
+    MemorySecretStore secrets;
+    secrets.write(QString(secret_keys::kKstPassword), QStringLiteral("old"), nullptr, {});
+    OptionsDialog d(s, secrets);
+    CHECK(d.kstCallEdit()->text().isEmpty());
+    CHECK(d.kstCallEdit()->placeholderText() == u"XX0AAA"); // empty: my call
+    CHECK(d.kstPasswordEdit()->text() == u"old");
+    CHECK(d.kstRoomCombo()->currentData().toInt() == 2);
+    CHECK(d.settings() == s);
+    CHECK(d.secretChanges().empty());
+
+    d.kstCallEdit()->setText(QStringLiteral("xx0aaa/p"));
+    d.kstRoomCombo()->setCurrentIndex(d.kstRoomCombo()->findData(3));
+    d.kstPasswordEdit()->setText(QStringLiteral("new"));
+    Q_EMIT d.kstPasswordEdit()->textEdited(QStringLiteral("new"));
+    CHECK(d.isInputValid());
+    CHECK(d.settings().kst_call == u"XX0AAA/P");
+    CHECK(d.settings().kst_category == 3);
+    CHECK(d.secretChanges().kst_password == QStringLiteral("new"));
+
+    d.kstCallEdit()->setText(QStringLiteral("not a call"));
+    CHECK_FALSE(d.isInputValid());
+    d.showChatPage();
+    CHECK(d.tabs()->tabText(d.tabs()->currentIndex()) == u"&Chat");
+}
+
+TEST_CASE("options dialog unlocks secret fields when the keyring does not answer", "[gui][dialogs]")
+{
+    SilentSecretStore secrets;
+    const OptionsDialog d(Settings{}, secrets);
+    const std::array edits{d.thunderforestKeyEdit(), d.openSkySecretEdit(), d.kstPasswordEdit()};
+    for (const QLineEdit *e : edits)
+        CHECK_FALSE(e->isEnabled());
+    REQUIRE(d.keyringTimer()->isActive());
+    CHECK(d.keyringTimer()->interval() >= 1000);
+
+    d.keyringTimer()->start(0);
+    while (d.keyringTimer()->isActive())
+        QApplication::processEvents();
+    for (const QLineEdit *e : edits) {
+        CHECK(e->isEnabled());
+        CHECK(e->text().isEmpty());
+    }
+    CHECK_FALSE(d.keyringStatusLabel()->isHidden());
+    CHECK(d.secretChanges().empty());
+
+    type(d.kstPasswordEdit(), QStringLiteral("typed"));
+    CHECK(d.secretChanges().kst_password == QStringLiteral("typed"));
+
+    // a late answer fills untouched fields and leaves typed ones alone
+    secrets.answer(QString(secret_keys::kOpenSkyClientSecret), QStringLiteral("late"));
+    secrets.answer(QString(secret_keys::kKstPassword), QStringLiteral("stored"));
+    CHECK(d.openSkySecretEdit()->text() == u"late");
+    CHECK(d.kstPasswordEdit()->text() == u"typed");
+    CHECK(d.secretChanges().kst_password == QStringLiteral("typed"));
+    CHECK_FALSE(d.secretChanges().opensky_client_secret);
+}
+
+TEST_CASE("options dialog needs no keyring timeout when the keyring answers", "[gui][dialogs]")
+{
+    MemorySecretStore secrets;
+    const OptionsDialog d(Settings{}, secrets);
+    CHECK_FALSE(d.keyringTimer()->isActive());
+    CHECK(d.kstPasswordEdit()->isEnabled());
+    CHECK(d.keyringStatusLabel()->isHidden());
 }
 
 TEST_CASE("options dialog edits a copy of the settings", "[gui][dialogs]")

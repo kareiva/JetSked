@@ -8,6 +8,9 @@ jetsked_add_library(net
         wintest/message.cpp
         wintest/dispatcher.cpp
         wintest/server.cpp
+        kst/protocol.cpp
+        kst/roster.cpp
+        kst/client.cpp
     DEPS JetSked::core JetSked::elevation JetSked::stations JetSked::propagation JetSked::aircraft
          Qt6::Network Qt6::HttpServer)
 

@@ -111,6 +111,15 @@ struct Settings {
     /// [planes] max_alt_m: highest useful plane altitude (upstream Planes_MaxAlt).
     double planes_max_alt_m = 12'200.0;
 
+    /// [chat] kst_call: the ON4KST login call; empty: my_call. The password
+    /// is in the keyring (gui::secret_keys::kKstPassword).
+    QString kst_call;
+    /// [chat] kst_host / kst_port: the ON4KST server's machine interface.
+    QString kst_host = QStringLiteral("www.on4kst.org");
+    /// [chat] kst_category: the ON4KST chat room, 1–12 (2: 144/432 MHz).
+    int kst_category = 2;
+    quint16 kst_port = 23001;
+
     /// Reads `file`. A missing file yields defaults. Fails on unreadable files
     /// or a newer, unknown schema version.
     [[nodiscard]] static Result<Settings> load(const QString &file);

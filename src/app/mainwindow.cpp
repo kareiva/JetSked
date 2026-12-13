@@ -12,9 +12,11 @@
 #include "jetsked/gui/disclaimer_dialog.h"
 #include "jetsked/gui/elevation_chart.h"
 #include "jetsked/gui/first_run_wizard.h"
+#include "jetsked/gui/kst_chat_widget.h"
 #include "jetsked/gui/options_dialog.h"
 #include "jetsked/gui/secret_store.h"
 #include "jetsked/gui/slippy_map.h"
+#include "jetsked/gui/tab_action.h"
 #include "jetsked/gui/tile_decoder.h"
 #include "jetsked/maps/provider.h"
 #include "jetsked/maps/tile_cache.h"
@@ -117,6 +119,34 @@ MainWindow::MainWindow(QWidget *parent)
     buildMenus();
     loadFields();
 
+    // ON4KST chat: the client in its own thread, the tab under the map
+    m_kst = new net::kst::Client;
+    m_kst->moveToThread(&m_chat_thread);
+    connect(&m_chat_thread, &QThread::finished, m_kst, &QObject::deleteLater);
+    connect(m_kst, &net::kst::Client::stateChanged, this,
+            [this](net::kst::Client::State state, const QString &detail) {
+                m_chat_state = state;
+                m_chat->setState(state, detail);
+            });
+    connect(m_kst, &net::kst::Client::usersChanged, m_chat, &gui::KstChatWidget::setUsers);
+    connect(m_kst, &net::kst::Client::messageReceived, m_chat, &gui::KstChatWidget::addMessage);
+    connect(m_kst, &net::kst::Client::sendFailed, m_chat, &gui::KstChatWidget::addNotice);
+    connect(m_chat, &gui::KstChatWidget::connectRequested, this, [this] { connectChat(); });
+    connect(m_chat, &gui::KstChatWidget::disconnectRequested, m_kst, &net::kst::Client::stop);
+    connect(m_chat, &gui::KstChatWidget::sendRequested, m_kst, &net::kst::Client::send);
+    // a click on a participant makes them the DX station, like the history
+    connect(m_chat, &gui::KstChatWidget::stationChosen, this,
+            [this](const QString &call, const QString &loc) {
+                m_dx_call->setText(call);
+                m_dx_loc->setText(loc);
+                recordDx();
+                saveSettings();
+                showPath();
+            });
+    m_chat_thread.setObjectName(QStringLiteral("jetsked-chat"));
+    m_chat_thread.start();
+    updateChatStation();
+
     // map tiles: fetched in their own thread, cached in maps.db3
     m_tiles = new maps::TileFetcher({.cache_file = maps::TileCache::defaultFile(m_paths.cache),
                                      .max_parallel = 2,
@@ -164,6 +194,8 @@ MainWindow::~MainWindow()
     m_feeds.clear();
     m_tile_thread.quit();
     m_tile_thread.wait();
+    m_chat_thread.quit(); // the client is deleted with it and drops the connection
+    m_chat_thread.wait();
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)
@@ -219,7 +251,12 @@ void MainWindow::buildUi()
     connect(m_band, &QComboBox::currentIndexChanged, this, &MainWindow::showPath);
     bar->addWidget(m_band);
     auto *show = new QPushButton(tr("Show path"), this);
-    connect(show, &QPushButton::clicked, this, &MainWindow::showPath);
+    // an explicit "show" puts the station on top of the DX history, even
+    // when only the call or the band changed since the locator was entered
+    connect(show, &QPushButton::clicked, this, [this] {
+        recordDx();
+        showPath();
+    });
     bar->addWidget(show);
 
     // path charts in tabs, like AirScout: the propagation view (up to the
@@ -231,10 +268,17 @@ void MainWindow::buildUi()
     m_chart->setMinimumHeight(180);
     m_terrain_chart = new gui::ElevationChart(m_chart_tabs);
     m_terrain_chart->setView(gui::ElevationChart::View::Terrain);
-    m_chart_tabs->addTab(m_chart, tr("&Path"));
+    // mnemonics apart from the menu bar's (Alt+P is Planes, Alt+H is Help)
+    m_chart_tabs->addTab(m_chart, tr("P&ath profile"));
     m_chart_tabs->addTab(m_terrain_chart, tr("&Terrain and line of sight"));
+    m_chat = new gui::KstChatWidget(m_chart_tabs);
+    m_chart_tabs->addTab(m_chat, tr("ON4&KST chat"));
     auto *chart_dock = new QDockWidget(tr("Path profile"), this);
     chart_dock->setObjectName(QStringLiteral("chart-dock"));
+    // no title bar: the first tab carries the name; the dock still resizes
+    // against the map, but cannot be closed or floated without its bar
+    chart_dock->setTitleBarWidget(new QWidget(chart_dock));
+    chart_dock->setFeatures(QDockWidget::NoDockWidgetFeatures);
     chart_dock->setWidget(m_chart_tabs);
     addDockWidget(Qt::BottomDockWidgetArea, chart_dock);
 
@@ -261,7 +305,7 @@ void MainWindow::buildUi()
     m_status_feed = new QToolButton(this);
     m_status_feed->setAutoRaise(true);
     m_status_feed->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    connect(m_status_feed, &QToolButton::clicked, this, [this] { showOptionsAt(true); });
+    connect(m_status_feed, &QToolButton::clicked, this, [this] { showOptionsAt(OptionsPage::Feeds); });
     m_status_elevation = new QLabel(this);
     statusBar()->addWidget(m_status_path, 1);
     statusBar()->addPermanentWidget(m_status_elevation);
@@ -360,10 +404,7 @@ void MainWindow::buildMenus()
         m_map->update();
     });
     auto *terrain = view->addAction(tr("Profile: &terrain and line of sight"));
-    terrain->setCheckable(true);
-    connect(terrain, &QAction::toggled, this, [this](bool on) { m_chart_tabs->setCurrentIndex(on ? 1 : 0); });
-    connect(m_chart_tabs, &QTabWidget::currentChanged, terrain,
-            [terrain](int i) { terrain->setChecked(i == 1); });
+    gui::linkTabToAction(m_chart_tabs, 1, terrain);
     auto *providers = view->addMenu(tr("&Map"));
     m_provider_group = new QActionGroup(this);
     for (const auto &p : maps::builtinProviders()) {
@@ -392,7 +433,7 @@ void MainWindow::buildMenus()
         m_feed_actions.insert(key, a);
     }
     planes->addSeparator();
-    planes->addAction(tr("Feed &settings…"), this, [this] { showOptionsAt(true); });
+    planes->addAction(tr("Feed &settings…"), this, [this] { showOptionsAt(OptionsPage::Feeds); });
 
     auto *settings = menuBar()->addMenu(tr("&Settings"));
     settings->addAction(tr("&Options…"), this, &MainWindow::showOptions);
@@ -427,6 +468,7 @@ void MainWindow::saveSettings()
     m_settings.dx_loc = m_dx_loc->text().trimmed();
     m_settings.band = m_band->currentData().toString();
     m_settings.dx_history = m_dx_history.entries();
+    updateChatStation(); // my call or locator may have changed
     if (auto r = m_settings.save(m_paths.settingsFile()); !r)
         statusBar()->showMessage(r.error().message, 10'000);
 }
@@ -787,7 +829,7 @@ void MainWindow::setFeedEnabled(const QString &key, bool on)
     if ((key == u"receiver" && m_settings.feed_url.isEmpty()) ||
         (key == u"opensky" && m_settings.opensky_client_id.isEmpty())) {
         syncFeedActions();
-        showOptionsAt(true, key);
+        showOptionsAt(OptionsPage::Feeds, key);
         return;
     }
     if (acceptTerms({key}).isEmpty()) {
@@ -1125,17 +1167,19 @@ void MainWindow::downloadFinished(const QString &text, bool done)
 
 void MainWindow::showOptions()
 {
-    showOptionsAt(false);
+    showOptionsAt(OptionsPage::General);
 }
 
-void MainWindow::showOptionsAt(bool feeds_page, const QString &switch_on)
+void MainWindow::showOptionsAt(OptionsPage page, const QString &switch_on)
 {
     Settings start = m_settings;
     if (!switch_on.isEmpty() && !start.feeds_enabled.contains(switch_on))
         start.feeds_enabled.push_back(switch_on);
     gui::OptionsDialog dlg(start, *m_secrets, this);
-    if (feeds_page)
+    if (page == OptionsPage::Feeds)
         dlg.showFeedsPage();
+    else if (page == OptionsPage::Chat)
+        dlg.showChatPage();
     if (dlg.exec() != QDialog::Accepted)
         return;
     const Settings before = m_settings;
@@ -1162,7 +1206,78 @@ void MainWindow::showOptionsAt(bool feeds_page, const QString &switch_on)
     applyMapProvider(m_settings.map_provider);
     // the keyring write may not have finished yet: pass a new secret along
     restartFeeds(secrets.opensky_client_secret);
+    updateChatStation();
+    if (m_chat_connect_pending) // Connect asked for the login: use it now, without asking again
+        connectChat(secrets.kst_password, false);
+    else
+        reconnectChatIfNeeded(before, secrets.kst_password);
     showPath();
+}
+
+void MainWindow::connectChat(const std::optional<QString> &password, bool ask)
+{
+    const auto askFor = [this, ask](const QString &what) {
+        m_chat->addNotice(what);
+        if (!ask)
+            return;
+        // from the event loop, not from inside a keyring callback: a modal
+        // dialog there runs a nested loop under QtKeychain's job queue
+        QTimer::singleShot(0, this, [this] {
+            m_chat_connect_pending = true;
+            showOptionsAt(OptionsPage::Chat); // connects when accepted
+            m_chat_connect_pending = false;
+        });
+    };
+    const QString call = m_settings.kst_call.isEmpty() ? m_settings.my_call : m_settings.kst_call;
+    if (call.isEmpty()) {
+        askFor(tr("Enter your ON4KST call and password in Options ▸ Chat."));
+        return;
+    }
+    const auto start = [this, call, askFor](const QString &secret) {
+        if (secret.isEmpty()) {
+            askFor(tr("Enter your ON4KST password in Options ▸ Chat."));
+            return;
+        }
+        net::kst::Client::Config c;
+        c.host = m_settings.kst_host;
+        c.port = m_settings.kst_port;
+        c.call = call;
+        c.password = secret;
+        c.category = m_settings.kst_category;
+        c.client_name = QStringLiteral("JetSked %1").arg(QString::fromLatin1(kVersion));
+        QMetaObject::invokeMethod(m_kst, [kst = m_kst, c] { kst->start(c); });
+    };
+    if (password) {
+        start(*password);
+        return;
+    }
+    m_secrets->read(QString(gui::secret_keys::kKstPassword), this,
+                    [this, start](const std::optional<QString> &value, const QString &error) {
+                        if (!error.isEmpty())
+                            m_chat->addNotice(tr("The desktop keyring is not available: %1").arg(error));
+                        start(value.value_or(QString()));
+                    });
+}
+
+void MainWindow::reconnectChatIfNeeded(const Settings &before, const std::optional<QString> &password)
+{
+    if (m_chat_state == net::kst::Client::State::Offline)
+        return;
+    const bool changed = password || before.kst_call != m_settings.kst_call ||
+                         before.kst_category != m_settings.kst_category ||
+                         before.kst_host != m_settings.kst_host || before.kst_port != m_settings.kst_port ||
+                         (m_settings.kst_call.isEmpty() && before.my_call != m_settings.my_call);
+    if (changed)
+        connectChat(password);
+}
+
+void MainWindow::updateChatStation()
+{
+    if (!m_chat)
+        return;
+    m_chat->setStation(m_settings.kst_call.isEmpty() ? m_settings.my_call : m_settings.kst_call,
+                       m_settings.my_loc);
+    m_chat->setRoom(net::kst::categoryName(m_settings.kst_category));
 }
 
 void MainWindow::firstRunIfNeeded()
@@ -1198,7 +1313,7 @@ void MainWindow::runWizard()
         saveSettings();
         const bool needs_input = (key == u"receiver" && m_settings.feed_url.isEmpty()) || key == u"opensky";
         if (needs_input)
-            showOptionsAt(true); // the receiver URL, or the OpenSky client
+            showOptionsAt(OptionsPage::Feeds); // the receiver URL, or the OpenSky client
         else
             restartFeeds();
     }
