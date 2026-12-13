@@ -93,7 +93,10 @@ TEST_CASE("the attribution is always drawn bottom-right", "[gui][map]")
     const QRect r = map.attributionRect();
     CHECK(r.right() == 399);
     CHECK(r.bottom() == 299);
-    CHECK(r.width() > 50);
+    // the text's width depends on the fonts installed (CI containers may
+    // have none), the padding does not
+    CHECK(r.width() >= 12);
+    CHECK(r.height() >= 6);
     // a layer that paints the whole view cannot cover it: it is drawn last
     struct Fill : MapLayer {
         void paint(QPainter &p, const maps::Viewport &v) const override

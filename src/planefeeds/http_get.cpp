@@ -49,7 +49,10 @@ std::optional<std::chrono::seconds> parseRetryAfter(const QByteArray &value,
     return std::chrono::seconds{std::max<long long>(0, when.toSecsSinceEpoch() - now_s)};
 }
 
-Result<HttpResponse> httpGet(const QUrl &url, const std::stop_token &stop, const HttpLimits &limits)
+namespace {
+
+Result<HttpResponse> send(const QUrl &url, const QByteArray *post_body, const QByteArray &content_type,
+                          const std::stop_token &stop, const HttpLimits &limits, const HttpHeaders &headers)
 {
     if (!url.isValid() || (url.scheme() != u"http" && url.scheme() != u"https"))
         return fail(tr("not an http(s) URL: %1").arg(url.toDisplayString()));
@@ -58,8 +61,12 @@ Result<HttpResponse> httpGet(const QUrl &url, const std::stop_token &stop, const
     req.setHeader(QNetworkRequest::UserAgentHeader, feedUserAgent());
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
     req.setTransferTimeout(static_cast<int>(limits.timeout.count()));
+    for (const auto &[name, value] : headers)
+        req.setRawHeader(name, value);
+    if (post_body)
+        req.setHeader(QNetworkRequest::ContentTypeHeader, content_type);
 
-    QNetworkReply *reply = nam.get(req);
+    QNetworkReply *reply = post_body ? nam.post(req, *post_body) : nam.get(req);
     QByteArray body;
     bool too_big = false;
     QEventLoop loop;
@@ -93,6 +100,20 @@ Result<HttpResponse> httpGet(const QUrl &url, const std::stop_token &stop, const
     if (status == 429 || status == 503)
         out.retry_after = parseRetryAfter(reply->rawHeader("Retry-After"), std::chrono::system_clock::now());
     return out;
+}
+
+} // namespace
+
+Result<HttpResponse> httpGet(const QUrl &url, const std::stop_token &stop, const HttpLimits &limits,
+                             const HttpHeaders &headers)
+{
+    return send(url, nullptr, {}, stop, limits, headers);
+}
+
+Result<HttpResponse> httpPost(const QUrl &url, const QByteArray &body, const QByteArray &content_type,
+                              const std::stop_token &stop, const HttpLimits &limits)
+{
+    return send(url, &body, content_type, stop, limits, {});
 }
 
 } // namespace jetsked::planefeeds

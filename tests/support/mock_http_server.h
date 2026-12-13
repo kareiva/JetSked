@@ -34,6 +34,7 @@ public:
         QByteArray method;
         QByteArray path;
         QMap<QByteArray, QByteArray> headers; ///< lower-case names
+        QByteArray body;                      ///< POST body (Content-Length bytes)
     };
 
     MockHttpServer()
@@ -81,7 +82,6 @@ private:
             if (end < 0)
                 return;
             const QList<QByteArray> lines = buffer->left(end).split('\n');
-            buffer->clear();
             Request req;
             const QList<QByteArray> first = lines.value(0).trimmed().split(' ');
             req.method = first.value(0);
@@ -92,9 +92,18 @@ private:
                     req.headers.insert(lines[i].left(colon).trimmed().toLower(),
                                        lines[i].mid(colon + 1).trimmed());
             }
+            // wait for the whole body
+            const qsizetype length = req.headers.value("content-length", "0").toLongLong();
+            if (buffer->size() < end + 4 + length)
+                return;
+            req.body = buffer->mid(end + 4, length);
+            buffer->clear();
             m_requests.push_back(req);
 
-            const auto it = m_routes.constFind(req.path);
+            // the exact path, else the path without its query string
+            auto it = m_routes.constFind(req.path);
+            if (it == m_routes.cend())
+                it = m_routes.constFind(req.path.left(req.path.indexOf('?')));
             const Response r = it != m_routes.cend() ? *it : Response{404, "not found", {}};
             QByteArray out = "HTTP/1.1 " + QByteArray::number(r.status) + " X\r\n";
             for (const auto &[k, v] : r.headers)
