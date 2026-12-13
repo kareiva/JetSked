@@ -23,6 +23,7 @@
 #include <QChartView>
 #include <QList>
 #include <QPointF>
+#include <QSize>
 #include <QString>
 
 #include <cstdint>
@@ -77,6 +78,11 @@ public:
     enum class View : std::uint8_t { Path, Terrain };
 
     explicit ElevationChart(QWidget *parent = nullptr);
+
+    /// Fixed, not QGraphicsView's scene size: that follows the view's own
+    /// size, so a dock around the chart kept growing after start-up.
+    [[nodiscard]] QSize sizeHint() const override { return {640, 220}; }
+    [[nodiscard]] QSize minimumSizeHint() const override { return {240, 160}; }
 
     void setProfile(const PathProfile &profile);
     /// Callsigns written at the two ends of the chart.

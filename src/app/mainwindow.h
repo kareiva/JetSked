@@ -33,6 +33,7 @@ class QComboBox;
 class QLabel;
 class QLineEdit;
 class QProgressBar;
+class QTabWidget;
 class QToolButton;
 class QAction;
 class QTableView;
@@ -134,7 +135,8 @@ private:
     // widgets
     gui::SlippyMapWidget *m_map = nullptr;
     gui::ElevationChart *m_chart = nullptr;         ///< propagation: heights up to the planes
-    gui::ElevationChart *m_terrain_chart = nullptr; ///< zoomed to the terrain, beside it
+    gui::ElevationChart *m_terrain_chart = nullptr; ///< zoomed to the terrain, second tab
+    QTabWidget *m_chart_tabs = nullptr;
     QTableView *m_planes_table = nullptr;
     gui::PlaneTableModel *m_planes_model = nullptr;
     QTableWidget *m_history_table = nullptr;

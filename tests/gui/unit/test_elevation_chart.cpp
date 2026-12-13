@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QAreaSeries>
+#include <QCoreApplication>
 #include <QLineSeries>
 #include <QScatterSeries>
 #include <QValueAxis>
@@ -115,4 +116,26 @@ TEST_CASE("elevation chart shows the profile and planes", "[gui][chart]")
     chart.clear();
     CHECK(chart.terrainSeries()->upperSeries()->count() == 0);
     CHECK(chart.planesHighSeries()->count() == 0);
+}
+
+TEST_CASE("the chart's size hint does not follow its own size", "[gui][chart]")
+{
+    // QGraphicsView's size hint is the scene plus the frame, and the chart's
+    // scene follows the view: inside a dock (which follows size hints until
+    // the user drags it) that made the chart grow by itself after start-up
+    gui::ElevationChart chart;
+    gui::PathProfile prof;
+    prof.distance_km = 400.0;
+    prof.max_alt_m = 12'000.0;
+    for (int km = 0; km <= 400; km += 10)
+        prof.terrain.append(QPointF(km, 100.0 + km % 50));
+    chart.setProfile(prof);
+    const QSize hint = chart.sizeHint();
+    for (const QSize s : {QSize(700, 220), QSize(900, 400), QSize(1200, 700)}) {
+        chart.resize(s);
+        chart.show();
+        QCoreApplication::processEvents();
+        CHECK(chart.sizeHint() == hint);
+    }
+    CHECK(hint.height() <= 300);
 }

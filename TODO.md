@@ -196,6 +196,12 @@ Independent items:
       how bundled reference data (aircraft, airports) gets updated (D8).
 - [ ] Flatpak: add hamlib, libzip and qtkeychain modules with pinned sha256
       sources to `packaging/flatpak/io.github.kareiva.JetSked.yml`, and build it.
+- [ ] Run `.github/workflows/release.yml` once by hand (`workflow_dispatch`
+      dry run; the `.deb` was never built locally), then install both
+      artifacts in clean Fedora 44 and Debian 13 systems and start `jetsked`
+      and `jetsked-cli` to catch missing runtime dependencies.
+- [ ] **(human)** Decide whether release packages and `SHA256SUMS` get
+      signed (GPG or Sigstore), and with which key.
 - [ ] **(human)** Choose where packages are published: a Fedora COPR, a Debian
       repository and/or Flathub.
 

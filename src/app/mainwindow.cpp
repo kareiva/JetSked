@@ -42,8 +42,8 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QShortcut>
-#include <QSplitter>
 #include <QStatusBar>
+#include <QTabWidget>
 #include <QTableWidget>
 #include <QTimer>
 #include <QToolBar>
@@ -222,21 +222,20 @@ void MainWindow::buildUi()
     connect(show, &QPushButton::clicked, this, &MainWindow::showPath);
     bar->addWidget(show);
 
-    // path charts, side by side like AirScout: the propagation view (up to
-    // the planes' altitudes, where terrain is a thin line) and the terrain
-    // view zoomed to the ground with the line of sight
-    auto *charts = new QSplitter(Qt::Horizontal, this);
-    m_chart = new gui::ElevationChart(charts);
+    // path charts in tabs, like AirScout: the propagation view (up to the
+    // planes' altitudes, where terrain is a thin line) and the terrain view
+    // zoomed to the ground with the line of sight
+    m_chart_tabs = new QTabWidget(this);
+    m_chart_tabs->setDocumentMode(true);
+    m_chart = new gui::ElevationChart(m_chart_tabs);
     m_chart->setMinimumHeight(180);
-    m_terrain_chart = new gui::ElevationChart(charts);
+    m_terrain_chart = new gui::ElevationChart(m_chart_tabs);
     m_terrain_chart->setView(gui::ElevationChart::View::Terrain);
-    charts->addWidget(m_chart);
-    charts->addWidget(m_terrain_chart);
-    charts->setStretchFactor(0, 3);
-    charts->setStretchFactor(1, 2);
+    m_chart_tabs->addTab(m_chart, tr("&Path"));
+    m_chart_tabs->addTab(m_terrain_chart, tr("&Terrain and line of sight"));
     auto *chart_dock = new QDockWidget(tr("Path profile"), this);
     chart_dock->setObjectName(QStringLiteral("chart-dock"));
-    chart_dock->setWidget(charts);
+    chart_dock->setWidget(m_chart_tabs);
     addDockWidget(Qt::BottomDockWidgetArea, chart_dock);
 
     // planes
@@ -360,10 +359,11 @@ void MainWindow::buildMenus()
         m_grid_layer->setVisible(on);
         m_map->update();
     });
-    auto *terrain = view->addAction(tr("&Terrain profile"));
+    auto *terrain = view->addAction(tr("Profile: &terrain and line of sight"));
     terrain->setCheckable(true);
-    terrain->setChecked(true);
-    connect(terrain, &QAction::toggled, m_terrain_chart, &QWidget::setVisible);
+    connect(terrain, &QAction::toggled, this, [this](bool on) { m_chart_tabs->setCurrentIndex(on ? 1 : 0); });
+    connect(m_chart_tabs, &QTabWidget::currentChanged, terrain,
+            [terrain](int i) { terrain->setChecked(i == 1); });
     auto *providers = view->addMenu(tr("&Map"));
     m_provider_group = new QActionGroup(this);
     for (const auto &p : maps::builtinProviders()) {

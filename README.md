@@ -44,6 +44,29 @@ Other presets: `debug`, `release`, `asan` (AddressSanitizer + UBSan) and `ci`
 (warnings are errors). Build options: `-DJETSKED_BUILD_GUI=OFF` for a headless
 build (`jetsked-cli` only), and `-DJETSKED_BUILD_TESTS=OFF`.
 
+## Releasing
+
+Releases are built by `.github/workflows/release.yml` when a version tag is
+pushed.
+
+1. Set the new version in `project(JetSked VERSION X.Y.Z)` in
+   `CMakeLists.txt`, in `Version:` (plus a `%changelog` entry) in
+   `packaging/rpm/jetsked.spec`, and as the newest `<release>` in
+   `packaging/io.github.kareiva.JetSked.metainfo.xml`. Commit this.
+2. Tag the commit and push the tag:
+   `git tag -a vX.Y.Z -m "JetSked X.Y.Z" && git push origin vX.Y.Z`.
+
+The workflow fails early if the tag does not match all three versions. It
+builds and tests a Fedora 44 RPM (from the spec) and a Debian 13 `.deb` (CPack),
+then creates the GitHub Release with generated notes and attaches
+`jetsked-X.Y.Z-1.fc44.x86_64.rpm`, the source RPM,
+`jetsked_X.Y.Z-1+deb13_amd64.deb` and `SHA256SUMS`.
+
+A tag `vX.Y.Z-<id>` (for example `v0.2.0-rc1`) becomes a GitHub pre-release;
+its packages sort before the final `X.Y.Z`. Running the workflow by hand
+(`workflow_dispatch`) is a dry run: it uploads the packages as workflow
+artifacts and creates no release.
+
 ## Where JetSked keeps its files
 
 | What | Where |
