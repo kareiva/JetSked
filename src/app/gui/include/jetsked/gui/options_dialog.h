@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 The JetSked contributors
+#pragma once
+
+// The options dialog: edits a copy of jetsked::Settings, plus the secrets
+// kept in the keyring. Rewrite of AirScout/OptionsDlg.cs for the settings
+// JetSked has so far. The dialog saves nothing: after exec() == Accepted the
+// caller saves settings() and passes secretChanges() to applySecretChanges().
+
+#include "jetsked/core/settings.h"
+#include "jetsked/gui/secret_store.h"
+
+#include <QDialog>
+#include <QString>
+
+#include <optional>
+
+QT_BEGIN_NAMESPACE
+class QCheckBox;
+class QComboBox;
+class QDialogButtonBox;
+class QLabel;
+class QLineEdit;
+class QSpinBox;
+class QTabWidget;
+QT_END_NAMESPACE
+
+namespace jetsked::gui {
+
+class OptionsDialog : public QDialog {
+    Q_OBJECT
+public:
+    /// Reads the secrets from \p secrets asynchronously; \p secrets must
+    /// outlive the dialog.
+    OptionsDialog(const Settings &settings, SecretStore &secrets, QWidget *parent = nullptr);
+
+    /// The edited settings (only meaningful while isInputValid()).
+    [[nodiscard]] Settings settings() const;
+    /// The secrets the user changed.
+    [[nodiscard]] SecretChanges secretChanges() const;
+    /// An error message for the first invalid field, or nullopt.
+    [[nodiscard]] std::optional<QString> inputError() const;
+    [[nodiscard]] bool isInputValid() const { return !inputError(); }
+
+    // For tests.
+    [[nodiscard]] QTabWidget *tabs() const noexcept { return m_tabs; }
+    [[nodiscard]] QComboBox *modelCombo() const noexcept { return m_model; }
+    [[nodiscard]] QLineEdit *mirrorEdit() const noexcept { return m_mirror; }
+    [[nodiscard]] QCheckBox *bestCaseBox() const noexcept { return m_best_case; }
+    [[nodiscard]] QLineEdit *serverNameEdit() const noexcept { return m_server_name; }
+    [[nodiscard]] QSpinBox *udpPortBox() const noexcept { return m_udp_port; }
+    [[nodiscard]] QLineEdit *webAddressEdit() const noexcept { return m_web_address; }
+    [[nodiscard]] QSpinBox *webPortBox() const noexcept { return m_web_port; }
+    [[nodiscard]] QLineEdit *thunderforestKeyEdit() const noexcept { return m_tf_key; }
+    [[nodiscard]] QLineEdit *openSkySecretEdit() const noexcept { return m_os_secret; }
+
+    void accept() override;
+
+private:
+    /// A secret field: what the keyring had, and whether the user touched it.
+    struct SecretField {
+        QLineEdit *edit = nullptr;
+        std::optional<QString> loaded;
+        bool edited = false;
+    };
+
+    QWidget *elevationPage(const Settings &s);
+    QWidget *serverPage(const Settings &s);
+    QWidget *mapPage();
+    QWidget *feedsPage();
+    QLineEdit *secretEdit(SecretField &field, QWidget *parent);
+    void loadSecret(SecretField &field, const QString &key);
+    void updateState();
+    [[nodiscard]] static std::optional<QString> changed(const SecretField &field);
+
+    Settings m_base;
+    SecretStore &m_secrets;
+    QTabWidget *m_tabs = nullptr;
+    QComboBox *m_model = nullptr;
+    QLineEdit *m_mirror = nullptr;
+    QCheckBox *m_best_case = nullptr;
+    QLineEdit *m_server_name = nullptr;
+    QSpinBox *m_udp_port = nullptr;
+    QLineEdit *m_web_address = nullptr;
+    QSpinBox *m_web_port = nullptr;
+    QLineEdit *m_tf_key = nullptr;
+    QLineEdit *m_os_secret = nullptr;
+    SecretField m_tf;
+    SecretField m_os;
+    QLabel *m_error = nullptr;
+    QLabel *m_keyring_status = nullptr;
+    QDialogButtonBox *m_buttons = nullptr;
+};
+
+/// Settings validation shared by the options dialog and the first-run wizard.
+namespace settings_check {
+/// https base URL with a host, no query, fragment or user info; returned
+/// ending in "/". Same rule as Settings::load.
+[[nodiscard]] std::optional<QString> normalizedMirror(const QString &text);
+/// 1–16 printable ASCII characters, no space or '"' (Server_Name).
+[[nodiscard]] bool isServerName(const QString &name);
+/// "localhost" or an IPv4/IPv6 address, as WebServer::start accepts.
+[[nodiscard]] bool isWebAddress(const QString &address);
+} // namespace settings_check
+
+} // namespace jetsked::gui

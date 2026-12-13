@@ -148,37 +148,23 @@ Stage 2.
       byte format is tested against hand-computed frames, not yet against a
       real client.
 
-## Stage 8 — Maps (part of Milestone 6; can start any time)
-
-Goal: a policy-compliant tile fetcher and cache, and a `QPainter` slippy map.
-
-- [ ] `maps/tile_cache`: GMap.NET `Tiles`/`TilesData` schema (`MapDatabase.cs`)
-      plus a side table for ETag/Expires, 7-day minimum. Existing upstream
-      tile caches are not imported (D10).
-- [ ] `TileFetcher`: viewport plus a small margin only, conditional GET,
-      `JetSked/<version>` User-Agent, OSM/OpenTopoMap/Thunderforest (user key
-      from the keyring). Test with a mock server.
-- [ ] `SlippyMapWidget` (GUI-side target): pan, zoom, always-visible
-      attribution, overlay layers (paths, planes, locator grid).
-
 ## Stage 9 — App (Milestone 6)
 
 Goal: a usable Widgets UI on top of the core classes. Rewrite; do not
 transliterate. Exit: the first-run wizard, elevation download, path display,
 live planes, elevation chart and options all work.
 
-- [ ] Extract a `PathController` from `MapDlg.cs` (`UpdatePaths`, `DrawPath`,
-      `GetMinH`; ~4109–4600), testable without widgets.
-- [ ] Extract a `PlaneController` (~4956–5235), a `TrackCalculator` (az/el,
-      slant range, Doppler; ~8060) into `core`, and the watchlist/alarm logic.
 - [ ] `MainWindow`: map, overlays, station selectors, status bar; no DB or
       network work on the GUI thread.
-- [ ] Elevation/propagation chart with Qt Charts.
-- [ ] `OptionsDialog` backed by `Settings`, with secrets in QtKeychain.
-- [ ] `FirstRunWizard` (`QWizard`), without upstream's registration step.
-- [ ] Horizon, station and feed-disclaimer dialogs.
-- [ ] One-time importer for upstream `user.config` XML and Mono JSON settings.
-- [ ] Extend the About dialog with the Copernicus, OSM and ODbL credits.
+- [ ] Options dialog and first-run wizard: pages for the settings
+      `Settings` does not have yet (own station call/locator, map provider,
+      plane feed choice and OpenSky client ID, accepted feed terms); the
+      widgets are in `src/app/gui/dialogs/` and only need the fields.
+- [ ] Wire the elevation chart, the dialogs and the first-run wizard into
+      `MainWindow`.
+- [ ] Settings importer (`appcore/settings_import.h`, tested on hand-made
+      fixtures): check it against the real samples from Stage 0, add the
+      proposed `Settings` fields it fills, and run it once on first start.
 
 ## Stage 10 — Tracking (Milestone 7)
 

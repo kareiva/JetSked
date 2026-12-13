@@ -13,6 +13,7 @@ add_subdirectory(cat)
 add_subdirectory(net)
 add_subdirectory(maps)
 add_subdirectory(signals)
+add_subdirectory(appcore)
 
 add_subdirectory(cli)
 if(JETSKED_BUILD_GUI)

@@ -46,12 +46,14 @@ add_executable(jetsked_tests
     unit/test_worker.cpp
     main.cpp)
 include(${CMAKE_CURRENT_SOURCE_DIR}/web_tests.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/maps_tests.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/appcore_tests.cmake)
 
 target_link_libraries(jetsked_tests PRIVATE
     jetsked_testsupport
     JetSked::core JetSked::elevation JetSked::stations JetSked::aircraft
     JetSked::adsb JetSked::planefeeds JetSked::propagation JetSked::cat
-    JetSked::net JetSked::maps JetSked::signals
+    JetSked::net JetSked::maps JetSked::signals JetSked::appcore
     Catch2::Catch2
     jetsked_compile_options)
 
@@ -188,3 +190,13 @@ foreach(_t IN LISTS _jetsked_all_tests)
         set_tests_properties(${_t} PROPERTIES RESOURCE_LOCK jetsked_cli_home)
     endif()
 endforeach()
+
+# Widget tests (offscreen), only with the GUI.
+if(JETSKED_BUILD_GUI)
+    add_executable(jetsked_gui_tests gui/gui_main.cpp)
+    target_link_libraries(jetsked_gui_tests PRIVATE jetsked_testsupport JetSked::gui Catch2::Catch2
+                                                    jetsked_compile_options jetsked_test_options)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/gui/map_tests.cmake)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/gui/dialogs_tests.cmake)
+    catch_discover_tests(jetsked_gui_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()

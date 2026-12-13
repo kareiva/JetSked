@@ -92,3 +92,21 @@ JetSked differs on purpose where D40–D43 say so. Known representational
 differences that the comparison should ignore: Newtonsoft writes whole doubles
 as `10.0` and Qt as `10`, the key order and indentation differ, and
 `LastUpdated` of a computed path is the time of the request.
+
+## G8 — Tracking values (`MapDlg.cs:bw_Track_DoWork`) → `core_track.json`
+
+For `src/core/track.h`. A harness that calls `LatLon.Bearing`,
+`LatLon.Distance`, `Propagation.SlantRangeFromHeights(h, mylat, mylon, lat,
+lon, H, radius)`, `Propagation.EpsilonFromHeights` (× 180/π, as the tracking
+loop does) and `Propagation.DopplerShift` is enough; no GUI needed.
+
+- Station: (50.937067, 10.68327), h = 350 m; radius 6371 × {1.33, 1.5} km.
+- Planes: (50.2, 13.0), (51.5, 10.7), (50.937067, 10.68327), (52.0, 1.3),
+  (−33.9, 151.2) × H ∈ {0, 5000, 11000} m. Record MyAzimuth, MyDistance,
+  MySlantRange and MyElevation for each.
+- Doppler, upstream's two-cycle formula: for the first two planes at
+  H = 11000 m, a second position 2 s later moved 0.46 km along track 90°
+  (`LatLon.DestinationPoint`); record both slant ranges, the speed
+  `(old − new) · 1000 / 2` and `DopplerShift(Bands.ToHz(B144M), speed)` and
+  `…(B432M)`. JetSked's own closing speed differs on purpose (D50); the golden
+  test checks `closingSpeedFromSlantRanges` and `dopplerShiftHz` with these.

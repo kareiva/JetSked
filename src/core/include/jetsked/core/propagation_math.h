@@ -40,8 +40,9 @@ namespace jetsked::propagation {
 /// Radio line-of-sight distance between heights `h1_m` and `h2_m` [km].
 [[nodiscard]] double visibilityDistanceKm(double h1_m, double h2_m, double radius_km) noexcept;
 
-/// Doppler shift [Hz] of `qrg_hz` for a radial speed in m/s (positive when
-/// moving away). Uses c = 3e8 m/s, as upstream.
+/// Doppler shift [Hz] of `qrg_hz` for a radial (closing) speed in m/s:
+/// positive while the source approaches, which raises the frequency
+/// (qrg − qrg·c/(c+v) > 0 for v > 0). Uses c = 3e8 m/s, as upstream.
 [[nodiscard]] double dopplerShiftHz(double qrg_hz, double speed_mps) noexcept;
 
 } // namespace jetsked::propagation

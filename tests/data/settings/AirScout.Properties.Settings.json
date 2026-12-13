@@ -1,0 +1,23 @@
+{
+  "MyCall": "\"XX1AA\"",
+  "DXCall": "\"XX2BB\"",
+  "Band": "144",
+  "MyLat": "50.7708",
+  "MyLon": "11.7917",
+  "DXLat": "95.0",
+  "DXLon": "11.0",
+  "Planes_MaxAlt": "12000",
+  "Planes_MaxDelta": "800",
+  "Planes_Filter_Min_Category": "3",
+  "Alarm_Activate": "false",
+  "Path_BestCaseElevation": "true",
+  "ElevationModel": "1",
+  "Server_Name": "\"has space\"",
+  "Webserver_Port": "9881",
+  "Watchlist_Activated": "false",
+  "AirScout_Device_ID": "\"fake-device-id\"",
+  "MyCalls": "[\"XX1AA\",\"XX1AA\",\"bad call!\"]",
+  "Watchlist": "[{\"Call\":\"XX3CC\",\"Loc\":\"JO62QM\",\"Checked\":true,\"Selected\":true,\"OutOfRange\":false,\"Remove\":false},{\"Call\":\"XX5EE\",\"Loc\":\"ZZ99\",\"Checked\":false,\"Selected\":false,\"OutOfRange\":false,\"Remove\":false}]",
+  "Map_Providers": "[{\"Name\":\"OpenStreetMap\",\"URL\":\"https://tile.openstreetmap.org/{z}/{x}/{y}.png\",\"Attribution\":\"\",\"MinZoom\":1,\"MaxZoom\":19,\"APIKey\":null}]",
+  "Broken": "{not json"
+}

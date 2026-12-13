@@ -3,12 +3,12 @@
 
 #include "mainwindow.h"
 
+#include "jetsked/gui/about_dialog.h"
 #include "jetsked/version.h"
 
 #include <QApplication>
 #include <QLabel>
 #include <QMenuBar>
-#include <QMessageBox>
 
 namespace jetsked::app {
 
@@ -27,17 +27,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
 void MainWindow::showAbout()
 {
-    QMessageBox::about(
-        this, tr("About JetSked"),
-        tr("<h3>JetSked %1</h3>"
-           "<p>Aircraft-scatter propagation prediction for amateur radio.</p>"
-           "<p>Copyright © 2026 The JetSked contributors.<br>"
-           "JetSked is free software, licensed under the GNU General Public License, "
-           "version 3 only. It comes with ABSOLUTELY NO WARRANTY.</p>"
-           "<p>JetSked is a modified, rewritten version of "
-           "<a href=\"https://github.com/dl2alf/AirScout\">AirScout</a> by DL2ALF.</p>"
-           "<p><a href=\"https://github.com/kareiva/JetSked\">github.com/kareiva/JetSked</a></p>")
-            .arg(QString::fromLatin1(jetsked::kVersionFull)));
+    jetsked::gui::AboutDialog dlg(this);
+    dlg.exec();
 }
 
 } // namespace jetsked::app

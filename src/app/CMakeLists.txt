@@ -1,7 +1,24 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 The JetSked contributors
 
-# The Qt Widgets application. The only target allowed to use GUI modules.
+# Widgets shared by the application and the GUI tests. Each part adds its
+# sources in its own fragment so the parts can be built independently.
+add_library(jetsked_gui STATIC)
+add_library(JetSked::gui ALIAS jetsked_gui)
+target_include_directories(jetsked_gui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/gui/include)
+set_target_properties(jetsked_gui PROPERTIES AUTOMOC ON)
+# moc only sees headers that are part of the target
+file(GLOB_RECURSE _jetsked_gui_headers CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/gui/include/*.h)
+target_sources(jetsked_gui PRIVATE ${_jetsked_gui_headers})
+target_link_libraries(jetsked_gui
+    PUBLIC JetSked::core JetSked::elevation JetSked::stations JetSked::propagation JetSked::aircraft
+           JetSked::planefeeds JetSked::net JetSked::maps JetSked::appcore
+           Qt6::Widgets Qt6::Charts Qt6Keychain::Qt6Keychain
+    PRIVATE jetsked_compile_options)
+include(${CMAKE_CURRENT_SOURCE_DIR}/gui/map/sources.cmake)     # slippy map (Stage 8)
+include(${CMAKE_CURRENT_SOURCE_DIR}/gui/charts/sources.cmake)  # elevation chart (Stage 9)
+include(${CMAKE_CURRENT_SOURCE_DIR}/gui/dialogs/sources.cmake) # dialogs and wizard (Stage 9)
+
 jetsked_add_executable(jetsked
     SOURCES main.cpp mainwindow.cpp mainwindow.h
-    DEPS JetSked::core Qt6::Widgets Qt6::Charts Qt6Keychain::Qt6Keychain)
+    DEPS JetSked::gui)
