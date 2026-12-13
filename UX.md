@@ -64,8 +64,10 @@ code; when a new rule is agreed, add it here.
 17. **Click actions:** a click on the map sets the DX locator, Shift+click
     sets mine; a click on a plane opens its details popup instead.
 18. **Planes are drawn as aircraft silhouettes pointing where they fly**
-    (from their last two positions), coloured by altitude; a halo marks the
-    scatter potential. Every plane on the map is also in the plane list.
+    (from their last two positions). Until a path is shown they are plain
+    grey without labels (still clickable for their details); with a path
+    they are coloured by altitude, labelled, and a halo marks the scatter
+    potential. Every plane on the map is also in the plane list.
 
 ## Units
 

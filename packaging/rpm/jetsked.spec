@@ -3,7 +3,9 @@
 
 Name:           jetsked
 Version:        0.1.0
-Release:        1%{?dist}
+# A pre-release tag vX.Y.Z-<id> builds with `--define "prerelease <id>"`,
+# giving Release 0.1.<id>, which sorts before the final release's 1.
+Release:        %{?prerelease:0.1.%{prerelease}}%{!?prerelease:1}%{?dist}
 Summary:        Aircraft-scatter propagation prediction for amateur radio
 License:        GPL-3.0-only
 URL:            https://github.com/kareiva/JetSked

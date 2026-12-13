@@ -42,6 +42,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QShortcut>
+#include <QSplitter>
 #include <QStatusBar>
 #include <QTableWidget>
 #include <QTimer>
@@ -221,12 +222,21 @@ void MainWindow::buildUi()
     connect(show, &QPushButton::clicked, this, &MainWindow::showPath);
     bar->addWidget(show);
 
-    // elevation chart
-    m_chart = new gui::ElevationChart(this);
+    // path charts, side by side like AirScout: the propagation view (up to
+    // the planes' altitudes, where terrain is a thin line) and the terrain
+    // view zoomed to the ground with the line of sight
+    auto *charts = new QSplitter(Qt::Horizontal, this);
+    m_chart = new gui::ElevationChart(charts);
     m_chart->setMinimumHeight(180);
+    m_terrain_chart = new gui::ElevationChart(charts);
+    m_terrain_chart->setView(gui::ElevationChart::View::Terrain);
+    charts->addWidget(m_chart);
+    charts->addWidget(m_terrain_chart);
+    charts->setStretchFactor(0, 3);
+    charts->setStretchFactor(1, 2);
     auto *chart_dock = new QDockWidget(tr("Path profile"), this);
     chart_dock->setObjectName(QStringLiteral("chart-dock"));
-    chart_dock->setWidget(m_chart);
+    chart_dock->setWidget(charts);
     addDockWidget(Qt::BottomDockWidgetArea, chart_dock);
 
     // planes
@@ -350,11 +360,10 @@ void MainWindow::buildMenus()
         m_grid_layer->setVisible(on);
         m_map->update();
     });
-    auto *terrain = view->addAction(tr("Profile: &terrain and line of sight"));
+    auto *terrain = view->addAction(tr("&Terrain profile"));
     terrain->setCheckable(true);
-    connect(terrain, &QAction::toggled, this, [this](bool on) {
-        m_chart->setView(on ? gui::ElevationChart::View::Terrain : gui::ElevationChart::View::Path);
-    });
+    terrain->setChecked(true);
+    connect(terrain, &QAction::toggled, m_terrain_chart, &QWidget::setVisible);
     auto *providers = view->addMenu(tr("&Map"));
     m_provider_group = new QActionGroup(this);
     for (const auto &p : maps::builtinProviders()) {
@@ -842,6 +851,7 @@ void MainWindow::showPath()
         m_have_paths = false;
         m_path_layer->setPaths({});
         m_chart->clear();
+        m_terrain_chart->clear();
         m_map->update();
         if (m_plane_controller)
             m_plane_controller->setPaths({});
@@ -883,17 +893,25 @@ void MainWindow::onPaths(const appcore::PathSet &set)
                          .color = QColor(200, 0, 0),
                          .width_px = 2.0,
                          .label = m_dx_call->text().trimmed().toUpper()});
-        m_chart->setProfile(profileOf(v, m_settings.planes_max_alt_m));
-        m_chart->setStationLabels(m_my_call->text().trimmed().toUpper(),
-                                  m_dx_call->text().trimmed().toUpper());
+        const auto profile = profileOf(v, m_settings.planes_max_alt_m);
+        const QString me = m_my_call->text().trimmed().toUpper();
+        const QString dx = m_dx_call->text().trimmed().toUpper();
+        for (auto *chart : {m_chart, m_terrain_chart}) {
+            chart->setProfile(profile);
+            chart->setStationLabels(me, dx);
+        }
         m_status_path->setText(
             tr("%1 km, %2°%3")
                 .arg(v.distance_km, 0, 'f', 1)
                 .arg(v.bearing12_deg, 0, 'f', 1)
-                .arg(v.result.complete ? QString() : tr(" — elevation data missing on the way")));
+                .arg(v.result.complete
+                         ? QString()
+                         : tr(" — elevation data missing on the way (drawn as 0 m): Elevation ▸ Download")));
     }
-    if (set.paths.empty())
+    if (set.paths.empty()) {
         m_chart->clear();
+        m_terrain_chart->clear();
+    }
     m_path_layer->setPaths(std::move(lines));
     m_map->update();
     if (m_plane_controller)

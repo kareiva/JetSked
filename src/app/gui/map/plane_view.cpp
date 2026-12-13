@@ -18,6 +18,11 @@ QColor potentialColor(int potential)
     }
 }
 
+QColor idlePlaneColor()
+{
+    return {150, 150, 150};
+}
+
 QString planeLabel(const PlaneInfo &p)
 {
     const QString name = QString::fromStdString(p.call.empty() ? p.hex : p.call);
@@ -39,7 +44,16 @@ PlaneView buildPlaneView(std::vector<ShownPlane> planes)
     PlaneView v;
     v.marks.reserve(planes.size());
     for (const auto &sp : planes) {
-        const int potential = sp.score ? sp.score->potential : 0;
+        // no path yet: plain grey and unlabelled (UX.md rule 18), still clickable
+        if (!sp.score) {
+            v.marks.push_back({.position = sp.plane.position,
+                               .heading_deg = sp.heading_deg,
+                               .label = {},
+                               .color = idlePlaneColor(),
+                               .halo = {}});
+            continue;
+        }
+        const int potential = sp.score->potential;
         v.marks.push_back({.position = sp.plane.position,
                            .heading_deg = sp.heading_deg,
                            .label = planeLabel(sp.plane),

@@ -54,6 +54,8 @@ struct PlaneView {
 
 /// Halo and list colour for a scatter potential (100, 75, 50, else grey).
 [[nodiscard]] QColor potentialColor(int potential);
+/// The colour of planes while no path is shown (grey, no label).
+[[nodiscard]] QColor idlePlaneColor();
 /// The map label: call (or hex) and the altitude rounded to 100 m.
 [[nodiscard]] QString planeLabel(const PlaneInfo &p);
 

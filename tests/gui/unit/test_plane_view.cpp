@@ -103,6 +103,13 @@ TEST_CASE("plane view worker: cache without a path, scored with one, coalesced",
     CHECK_FALSE(first->planes[0].score);
     CHECK(first->planes[1].heading_deg == Approx(0.0).margin(0.01));
     CHECK(first->planes[0].heading_deg == Approx(90.0)); // one report: the feed's track
+    // without a path planes are grey and unlabelled (UX.md rule 18)
+    REQUIRE(first->marks.size() == 2);
+    for (const auto &m : first->marks) {
+        CHECK(m.label.isEmpty());
+        CHECK(m.color == idlePlaneColor());
+        CHECK_FALSE(m.halo.isValid());
+    }
 
     // a second view before the GUI took the first replaces it: one signal
     const auto second = worker.updateOnce();

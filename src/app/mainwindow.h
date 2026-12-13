@@ -133,7 +133,8 @@ private:
 
     // widgets
     gui::SlippyMapWidget *m_map = nullptr;
-    gui::ElevationChart *m_chart = nullptr;
+    gui::ElevationChart *m_chart = nullptr;         ///< propagation: heights up to the planes
+    gui::ElevationChart *m_terrain_chart = nullptr; ///< zoomed to the terrain, beside it
     QTableView *m_planes_table = nullptr;
     gui::PlaneTableModel *m_planes_model = nullptr;
     QTableWidget *m_history_table = nullptr;
