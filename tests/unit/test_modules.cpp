@@ -18,6 +18,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <regex>
+#include <string>
+
 TEST_CASE("all modules link", "[skeleton]")
 {
     CHECK(jetsked::core::moduleName() == "core");
@@ -35,6 +38,8 @@ TEST_CASE("all modules link", "[skeleton]")
 
 TEST_CASE("version is SemVer", "[skeleton]")
 {
-    CHECK(jetsked::kVersion == "0.1.0");
+    // the project version, whatever it is now: MAJOR.MINOR.PATCH
+    static const std::regex kSemVer(R"(\d+\.\d+\.\d+)");
+    CHECK(std::regex_match(std::string(jetsked::kVersion), kSemVer));
     CHECK(jetsked::kApplicationId == "io.github.kareiva.JetSked");
 }

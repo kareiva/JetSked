@@ -8,11 +8,12 @@
 # of [0-9A-Za-z.], e.g. v0.2.0-rc1) is published as a GitHub pre-release; its
 # packages are versioned so that they sort before the final X.Y.Z
 # (RPM Release 0.1.<id>, .deb version X.Y.Z~<id>). The `v*.*.*` pattern matches
-# both; the check job rejects anything else. X.Y.Z must equal the version in
-# CMakeLists.txt, packaging/rpm/jetsked.spec and the newest metainfo release.
+# both; the check job rejects anything else. The tag is the only source of
+# the version: it is passed to CMake (-DJETSKED_VERSION) and rpmbuild.
 #
-# workflow_dispatch is a dry run: it builds both packages and uploads them as
-# workflow artifacts, but creates no release.
+# workflow_dispatch is a dry run: it builds both packages, versioned from the
+# newest v* tag (0.0.0 without one), and uploads them as workflow artifacts,
+# but creates no release.
 
 name: Release
 
@@ -44,46 +45,29 @@ jobs:
         with:
           submodules: false   # AirScout/ is reference only and never built
           persist-credentials: false
+          fetch-depth: 0      # tags, for the dry run's version
 
-      - name: Compare the tag with the project version
+      - name: Take the version from the tag
         id: version
         env:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          cmake_ver=$(python3 -c 'import re; m = re.search(r"project\(\s*JetSked\s+VERSION\s+(\d+\.\d+\.\d+)", open("CMakeLists.txt").read()); print(m.group(1) if m else "")')
-          spec_ver=$(sed -nE 's/^Version:[[:space:]]*([^[:space:]]+).*/\1/p' packaging/rpm/jetsked.spec | head -n1)
-          meta_ver=$(grep -oE '<release version="[^"]+"' packaging/io.github.kareiva.JetSked.metainfo.xml | head -n1 | cut -d'"' -f2)
-          echo "CMakeLists.txt: ${cmake_ver:-?}  jetsked.spec: ${spec_ver:-?}  metainfo: ${meta_ver:-?}"
-
-          bad=0
-          if [ -z "$cmake_ver" ]; then
-            echo "::error file=CMakeLists.txt::no 'project(JetSked VERSION X.Y.Z' found"; bad=1
-          fi
-          if [ "$spec_ver" != "$cmake_ver" ]; then
-            echo "::error file=packaging/rpm/jetsked.spec::Version is '$spec_ver', but CMakeLists.txt says '$cmake_ver'"; bad=1
-          fi
-          if [ "$meta_ver" != "$cmake_ver" ]; then
-            echo "::error file=packaging/io.github.kareiva.JetSked.metainfo.xml::the newest <release> is '$meta_ver', but CMakeLists.txt says '$cmake_ver'"; bad=1
-          fi
-
-          prerelease=
           if [ "$REF_TYPE" = tag ]; then
-            if [[ "$REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-([0-9A-Za-z.]+))?$ ]]; then
-              tag_ver=${BASH_REMATCH[1]}
-              prerelease=${BASH_REMATCH[3]}
-              if [ "$tag_ver" != "$cmake_ver" ]; then
-                echo "::error::tag $REF_NAME is version $tag_ver, but CMakeLists.txt says $cmake_ver. Bump project(VERSION) (and the spec and metainfo) first, or fix the tag."; bad=1
-              fi
-            else
-              echo "::error::tag '$REF_NAME' is not vX.Y.Z or vX.Y.Z-<id> with <id> made of [0-9A-Za-z.]"; bad=1
-            fi
+            ref="$REF_NAME"
           else
-            echo "Not a tag push: dry run, no release will be created."
+            ref=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || echo v0.0.0)
+            echo "Not a tag push: dry run as $ref, no release will be created."
           fi
-          [ "$bad" = 0 ] || exit 1
-
-          echo "version=$cmake_ver" >> "$GITHUB_OUTPUT"
+          if [[ "$ref" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-([0-9A-Za-z.]+))?$ ]]; then
+            version=${BASH_REMATCH[1]}
+            prerelease=${BASH_REMATCH[3]}
+          else
+            echo "::error::tag '$ref' is not vX.Y.Z or vX.Y.Z-<id> with <id> made of [0-9A-Za-z.]"
+            exit 1
+          fi
+          echo "Version $version${prerelease:+, pre-release $prerelease}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
   rpm:
@@ -117,7 +101,7 @@ jobs:
           mkdir -p "$top/SOURCES"
           tar --exclude-vcs --exclude=./AirScout --transform "s|^\.|JetSked-${VERSION}|" \
             -czf "$top/SOURCES/JetSked-${VERSION}.tar.gz" .
-          args=(--define "_topdir $top")
+          args=(--define "_topdir $top" --define "jetsked_version $VERSION")
           if [ -n "$PRERELEASE" ]; then args+=(--define "prerelease $PRERELEASE"); fi
           rpmbuild -ba "${args[@]}" packaging/rpm/jetsked.spec
 
@@ -138,6 +122,7 @@ jobs:
     runs-on: ubuntu-latest   # host only; the build runs in the distro container
     container: debian:trixie
     env:
+      VERSION: ${{ needs.check.outputs.version }}
       PRERELEASE: ${{ needs.check.outputs.prerelease }}
     steps:
       - name: Install dependencies
@@ -155,7 +140,7 @@ jobs:
           persist-credentials: false
 
       - name: Configure
-        run: cmake --preset release -DJETSKED_PRERELEASE="$PRERELEASE"
+        run: cmake --preset release -DJETSKED_VERSION="${VERSION}${PRERELEASE:+-$PRERELEASE}"
       - name: Build
         run: cmake --build --preset release
       - name: Test

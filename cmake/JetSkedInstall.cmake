@@ -10,7 +10,18 @@ endif()
 
 install(FILES "${PROJECT_SOURCE_DIR}/packaging/${JETSKED_APP_ID}.desktop"
         DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-install(FILES "${PROJECT_SOURCE_DIR}/packaging/${JETSKED_APP_ID}.metainfo.xml"
+# The release entry (version, date) comes from the tag being built.
+set(JETSKED_VERSION_TAG "${PROJECT_VERSION}")
+set(JETSKED_VERSION_FULL_APPSTREAM "${PROJECT_VERSION}")
+set(JETSKED_RELEASE_TYPE "stable")
+if(JETSKED_PRERELEASE)
+    set(JETSKED_VERSION_TAG "${PROJECT_VERSION}-${JETSKED_PRERELEASE}")
+    set(JETSKED_VERSION_FULL_APPSTREAM "${PROJECT_VERSION}~${JETSKED_PRERELEASE}")
+    set(JETSKED_RELEASE_TYPE "development")
+endif()
+configure_file("${PROJECT_SOURCE_DIR}/packaging/${JETSKED_APP_ID}.metainfo.xml.in"
+               "${PROJECT_BINARY_DIR}/${JETSKED_APP_ID}.metainfo.xml" @ONLY)
+install(FILES "${PROJECT_BINARY_DIR}/${JETSKED_APP_ID}.metainfo.xml"
         DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
 install(FILES "${PROJECT_SOURCE_DIR}/packaging/icons/${JETSKED_APP_ID}.svg"
         DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)

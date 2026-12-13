@@ -7,7 +7,7 @@
 
 namespace jetsked {
 
-inline constexpr std::string_view kVersion = "@JETSKED_VERSION@";          // SemVer
+inline constexpr std::string_view kVersion = "@JETSKED_VERSION_NUMBER@";   // X.Y.Z from the release tag
 inline constexpr std::string_view kVersionFull = "@JETSKED_VERSION_FULL@"; // incl. git describe
 inline constexpr std::string_view kApplicationId = "io.github.kareiva.JetSked";
 

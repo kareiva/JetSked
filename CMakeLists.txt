@@ -3,8 +3,11 @@
 
 cmake_minimum_required(VERSION 3.24)
 
+# the version comes from the release tag (cmake/JetSkedResolveVersion.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/JetSkedResolveVersion.cmake)
+
 project(JetSked
-    VERSION 0.1.0
+    VERSION ${_jetsked_project_version}
     DESCRIPTION "Aircraft-scatter propagation prediction for amateur radio"
     HOMEPAGE_URL "https://github.com/kareiva/JetSked"
     LANGUAGES CXX)

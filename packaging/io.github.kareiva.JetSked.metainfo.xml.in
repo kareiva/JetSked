@@ -29,8 +29,8 @@
     <binary>jetsked-cli</binary>
   </provides>
   <releases>
-    <release version="0.1.0" date="2026-12-12" type="development">
-      <description><p>Project scaffolding. Not usable yet.</p></description>
+    <release version="@JETSKED_VERSION_FULL_APPSTREAM@" date="@JETSKED_RELEASE_DATE@" type="@JETSKED_RELEASE_TYPE@">
+      <url type="details">https://github.com/kareiva/JetSked/releases/tag/v@JETSKED_VERSION_TAG@</url>
     </release>
   </releases>
 </component>

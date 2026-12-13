@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 The JetSked contributors
 
+# The version comes from the release tag, never from this file: the release
+# workflow builds with `--define "jetsked_version X.Y.Z"`, and a pre-release
+# tag vX.Y.Z-<id> adds `--define "prerelease <id>"` (Release 0.1.<id>, which
+# sorts before the final release's 1).
+%{!?jetsked_version:%global jetsked_version 0.0.0}
+
 Name:           jetsked
-Version:        0.1.0
-# A pre-release tag vX.Y.Z-<id> builds with `--define "prerelease <id>"`,
-# giving Release 0.1.<id>, which sorts before the final release's 1.
+Version:        %{jetsked_version}
 Release:        %{?prerelease:0.1.%{prerelease}}%{!?prerelease:1}%{?dist}
 Summary:        Aircraft-scatter propagation prediction for amateur radio
 License:        GPL-3.0-only
@@ -37,7 +41,7 @@ of AirScout by DL2ALF.
 %autosetup -n JetSked-%{version}
 
 %build
-%cmake -G Ninja
+%cmake -G Ninja -DJETSKED_VERSION=%{version}%{?prerelease:-%{prerelease}}
 %cmake_build
 
 %install
@@ -61,5 +65,6 @@ appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/io.github.kare
 %exclude %{_docdir}/JetSked
 
 %changelog
-* Sat Dec 12 2026 The JetSked contributors - 0.1.0-1
-- Project scaffolding.
+# Release notes are on GitHub: https://github.com/kareiva/JetSked/releases
+* %(LC_ALL=C date -u +"%a %b %d %Y") The JetSked contributors - %{version}-%{release}
+- Release %{version}%{?prerelease:-%{prerelease}}.
