@@ -16,7 +16,7 @@ QImage TileDecoder::decode(const QByteArray &bytes)
 
 void TileDecoder::decodeTile(quint32 provider, quint64 tile_key, const QByteArray &bytes)
 {
-    QImage img = decode(bytes);
+    const QImage img = decode(bytes);
     if (!img.isNull())
         Q_EMIT tileDecoded(provider, tile_key, img);
 }

@@ -21,7 +21,7 @@ public:
     /// fastest; a null image if the data is not an image.
     [[nodiscard]] static QImage decode(const QByteArray &bytes);
 
-public Q_SLOTS:
+    // a slot, connected from the fetcher's tileReady
     void decodeTile(quint32 provider, quint64 tile_key, const QByteArray &bytes);
 
 Q_SIGNALS:
