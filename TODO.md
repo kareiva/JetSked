@@ -117,28 +117,16 @@ Exit: `jetsked-cli nearest --my JO50 --dx JN59 --band 144 --feed
 readsb=http://localhost:8080/data/aircraft.json` lists planes with potential
 and minutes to crossing; fixture and golden tests pass.
 
-- [ ] `aircraft/aircraft_db`: upstream schema for Aircraft, AircraftType,
-      Airline, Airport and registrations (`AircraftDatabase.cs`), with lookups.
-- [ ] `tools/aircraftdata/`: build `aircraft.db3` from OurAirports, the FAA
-      registry and FAA type designators, and OpenFlights airlines as a
-      separate ODbL file (`docs/data-sources.md` §3).
-- [ ] Opt-in client-side tar1090-db download, with attribution.
-- [ ] `PlaneInfoChecker` (`PlaneInfoChecker.cs`): reject NaN, out-of-range
-      values and ground traffic (VersionHistory 1.4.2.0). Relax `Check_Call`:
-      any plausible callsign passes, no airline-database requirement (D9).
-- [ ] `PlaneInfoCache` (`PlaneInfoCache.cs`), thread-safe.
-- [ ] `aircraft/nearest_planes`: port `AircraftDatabase.cs:GetNearestPlanes`
-      plus minutes to crossing; fix the Squint null bug (D5) with a test.
-- [ ] `planefeeds/iplanefeed.h` (`AGENTS.md` §4.4), `PlaneReport`, `FeedArgs`
-      and a `FeedRunner` worker: convert units at the boundary, validate, honour
-      429/`Retry-After`, set an explicit library User-Agent, enforce
-      disclaimer acceptance.
-- [ ] `planefeeds/readsb/`: readsb/dump1090/tar1090 `aircraft.json` feed, tested
-      against the fixtures.
-- [ ] `aircraft_positions_db`: port `AircraftPositionDatabase.cs` so history is
-      recorded from the start.
-- [ ] **(human)** Capture golden G6 (a hand-made plane list); then add the
-      `nearest` golden test and the `jetsked-cli nearest` subcommand.
+- [ ] Aircraft reference data still missing: extract FAA JO 7360.1 into
+      `types.csv` (PDF only; see `tools/aircraftdata/README.md`), transcribe
+      the registration prefixes (`AircraftRegistrations`), run the builder
+      and install `aircraft.db3`, `airlines.db3` and `NOTICE.txt` with the
+      packages.
+- [ ] **(human)** Capture golden G6 (`docs/golden-requests.md`); then add the
+      `nearest` golden test (with `Quirks::Upstream` for D5, D28, D29).
+- [ ] Live check of `jetsked-cli nearest` with an airborne plane in view: the
+      parser read the maintainer's receiver (old dump1090 format) on
+      2026-12-13, but only ground traffic had positions then.
 
 ## Stage 7 — Net (Milestone 5)
 

@@ -104,7 +104,7 @@ above in `NOTICE.txt`. **airscout.eu elevation data is not used.**
    registry, FAA type designators, OpenFlights airlines (kept as a separate
    ODbL database with attribution), and our own ITU and ICAO transcriptions.
 2. Worldwide hex → registration comes from an **opt-in, client-side**
-   download of tar1090-db into the user's cache, with attribution. Don't mirror
+   download of tar1090-db into the user's data directory, with attribution. Don't mirror
    or bundle it unless its maintainers grant permission.
 3. OpenSky and ADSBx data are not redistributed.
 
@@ -114,6 +114,15 @@ above in `NOTICE.txt`. **airscout.eu elevation data is not used.**
   fetches).
 - Whether the FAA JO 7360.1K tables include a wake or weight class column.
 - tar1090-db and Mictronics licensing: no licence was found anywhere.
+  Re-checked 2026-12-13: the tar1090-db repository still has no LICENSE file
+  and no terms in its README. The client-side download
+  (`src/aircraft/tar1090_db.cpp`) fetches
+  `https://raw.githubusercontent.com/wiedehopf/tar1090-db/csv/aircraft.csv.gz`
+  into `$XDG_DATA_HOME/jetsked/tar1090-db/` with an `ATTRIBUTION.txt`, and
+  imports hex, registration and type into the user's `aircraft.db3`.
+  The file format, taken from readsb's parser: gzip, one aircraft per line,
+  `icao;registration;typecode;dbflags;description;year;owner/operator`, no
+  header. Owner/operator is never stored.
 
 ## 4. Upstream server access control (relevant to the human ask)
 

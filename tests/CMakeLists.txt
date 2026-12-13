@@ -27,6 +27,12 @@ add_executable(jetsked_tests
     unit/test_maidenhead.cpp
     unit/test_modules.cpp
     unit/test_paths.cpp
+    unit/test_aircraft_db.cpp
+    unit/test_nearest_planes.cpp
+    unit/test_plane_cache.cpp
+    unit/test_plane_checker.cpp
+    unit/test_position_db.cpp
+    unit/test_readsb_feed.cpp
     unit/test_propagation_cache.cpp
     unit/test_propagation_horizon.cpp
     unit/test_propagation_math.cpp
@@ -142,3 +148,22 @@ set_tests_properties(cli.station.get PROPERTIES FIXTURES_REQUIRED station_row
     PASS_REGULAR_EXPRESSION "locator: +JO50VS.*144M +antenna 10.0 m")
 set_tests_properties(cli.station.missing PROPERTIES FIXTURES_REQUIRED station_db
     PASS_REGULAR_EXPRESSION "XX9ZZZ is not in the station database")
+
+# aircraft: lookups in an empty home and argument checks; never touch the network.
+set(_aircraft_home "${CMAKE_CURRENT_BINARY_DIR}/cli-aircraft-home")
+add_test(NAME cli.aircraft.lookup.missing COMMAND jetsked-cli aircraft lookup A00001)
+set_tests_properties(cli.aircraft.lookup.missing PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_aircraft_home}"
+    PASS_REGULAR_EXPRESSION "A00001 is not in the aircraft database")
+add_test(NAME cli.aircraft.lookup.badhex COMMAND jetsked-cli aircraft lookup XYZ)
+set_tests_properties(cli.aircraft.lookup.badhex PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_aircraft_home}"
+    PASS_REGULAR_EXPRESSION "not a 6-digit ICAO hex address")
+add_test(NAME cli.aircraft.fetch.http COMMAND jetsked-cli aircraft fetch-tar1090db --url http://example.org/a.csv.gz)
+set_tests_properties(cli.aircraft.fetch.http PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_aircraft_home}"
+    PASS_REGULAR_EXPRESSION "must be an https URL")
+add_test(NAME cli.aircraft.usage COMMAND jetsked-cli aircraft)
+set_tests_properties(cli.aircraft.usage PROPERTIES
+    ENVIRONMENT "JETSKED_HOME=${_aircraft_home}"
+    PASS_REGULAR_EXPRESSION "usage: jetsked-cli aircraft")

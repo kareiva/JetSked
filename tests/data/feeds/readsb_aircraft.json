@@ -1,0 +1,12 @@
+{ "now" : 1800000000.0,
+  "messages" : 1000,
+  "aircraft" : [
+    {"hex":"aa0001","type":"adsb_icao","flight":"XXA101  ","r":"N0001X","t":"A320","alt_baro":36000,"alt_geom":36500,"gs":450.0,"track":90.0,"baro_rate":-64,"category":"A3","lat":50.5,"lon":11.0,"nic":8,"seen_pos":2.0,"seen":0.5,"rssi":-20.1},
+    {"hex":"aa0002","type":"adsb_icao","flight":"XXB202  ","alt_baro":"ground","gs":12.0,"track":180.0,"lat":50.4,"lon":11.1,"seen_pos":1.0,"seen":1.0},
+    {"hex":"~aa0003","type":"tisb_trackfile","alt_baro":5000,"gs":120.0,"track":45.0,"lat":50.3,"lon":11.2,"seen_pos":1.0},
+    {"hex":"aa0004","type":"adsb_icao","alt_baro":12000,"gs":300.0,"track":270.0,"category":"A5","lat":50.2,"lon":11.3,"seen_pos":0.0},
+    {"hex":"aa0005","type":"mode_s","alt_baro":38000,"seen":1.0},
+    {"hex":"aa0006","type":"adsb_icao","flight":"XXC303","alt_baro":30000,"gs":400.0,"track":0.0,"lat":50.1,"lon":11.4,"seen_pos":120.0},
+    {"hex":"aa0007","type":"adsb_icao","flight":"X","alt_baro":30000,"gs":400.0,"track":10.0,"lat":50.0,"lon":11.5,"seen_pos":1.0}
+  ]
+}

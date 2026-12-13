@@ -1,0 +1,8 @@
+{ "now" : 1800000000.0,
+  "messages" : 500,
+  "aircraft" : [
+    {"hex":"bb0001","squawk":"1000","flight":"XXD404  ","lat":51.0,"lon":12.0,"nucp":7,"seen_pos":3.0,"altitude":35000,"vert_rate":0,"track":250,"speed":440,"category":"A3","mlat":[],"tisb":[],"messages":100,"seen":0.2,"rssi":-25.0},
+    {"hex":"bb0002","altitude":"ground","speed":5,"track":90,"lat":51.1,"lon":12.1,"seen_pos":1.0,"mlat":[],"tisb":[],"messages":10,"seen":1.0,"rssi":-30.0},
+    {"hex":"bb0003","altitude":24000,"mlat":[],"tisb":[],"messages":5,"seen":4.0,"rssi":-32.0}
+  ]
+}

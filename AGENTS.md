@@ -272,14 +272,15 @@ intersections between the plane and the path: along its track, at
 bearing12 ± 90°, and against its track. Pick the minimum QRB, then score:
 
 - **100**: near the path (QRB ≤ maxdist) and `alt > min_H`.
-- **50**: near the path, but `min_H ≤ maxalt` and `AltDiff > maxdelta`.
+- **50**: near the path, but `min_H ≤ maxalt` and `AltDiff > −maxdelta`
+  (upstream writes `> maxdelta`, which never holds; deviation D29).
 - **75**: far from the path but heading into it, and it will be high enough.
 - **50**: far and heading in, but too low by no more than maxdelta.
 - **0**: otherwise.
 
 Also compute Eps1/Eps2, Theta1/Theta2, Squint, Angle, and the minutes to
 crossing. **Known upstream bug:** in the "far" branch, Squint uses `imin`
-instead of `i1`, and `imin` can be null. Fix it, document the fix, and keep a
+instead of `i1` (deviation D5). Fix it, document the fix, and keep a
 test.
 
 **Elevation tiles (upstream; for reference only — JetSked uses its own `.jskt`

@@ -42,7 +42,15 @@ int runPath(const QStringList &args, QTextStream &out, QTextStream &err);
 /// `horizon --loc POS --band BAND`: the radio horizon for each whole degree.
 int runHorizon(const QStringList &args, QTextStream &out, QTextStream &err);
 
+/// `nearest --my POS --dx POS --band BAND --feed readsb=URL`: planes that can
+/// reflect between the stations, with potential and minutes to the crossing.
+int runNearest(const QStringList &args, QTextStream &out, QTextStream &err);
+
 /// `station set|get|list|delete`: the local station and QRV database.
 int runStation(const QStringList &args, QTextStream &out, QTextStream &err);
+
+/// `aircraft lookup|type|airline|airport CODE`: the aircraft reference data;
+/// `aircraft fetch-tar1090db [--url URL]`: the opt-in tar1090-db download.
+int runAircraft(const QStringList &args, QTextStream &out, QTextStream &err);
 
 } // namespace jetsked::cli

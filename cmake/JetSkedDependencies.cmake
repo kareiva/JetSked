@@ -56,6 +56,12 @@ if(NOT HAMLIB_FOUND)
     _jetsked_missing("hamlib (>= 4.5)" "hamlib-devel" "libhamlib-dev")
 endif()
 
+# zlib: gunzip of the opt-in tar1090-db download (libzip needs it anyway).
+find_package(ZLIB QUIET)
+if(NOT ZLIB_FOUND)
+    _jetsked_missing("zlib" "zlib-ng-compat-devel" "zlib1g-dev")
+endif()
+
 pkg_check_modules(LIBZIP QUIET IMPORTED_TARGET libzip)
 if(NOT LIBZIP_FOUND)
     _jetsked_missing("libzip" "libzip-devel" "libzip-dev")

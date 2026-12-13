@@ -16,6 +16,7 @@ apply.
 | hamlib | CAT and rotator control | LGPL-2.1-or-later (library) | 4.6.2 / 4.6.5 |
 | libzip | Elevation tile zips | BSD-3-Clause | 1.11.3 / 1.11.4 |
 | zstd | binCraft feeds | BSD-3-Clause (dual BSD/GPL-2.0) | 1.5.7 / 1.6.0 |
+| zlib (zlib-ng compat on Fedora) | gunzip of the opt-in tar1090-db download | Zlib | 1.3.1 / 2.3.3 (zlib-ng) |
 | SQLite | Databases | Public domain | 3.46.1 / 3.51.2 |
 | Catch2 v3 (tests only, not shipped) | Unit tests | BSL-1.0 | 3.7.1 / 3.13.0 |
 
@@ -71,3 +72,12 @@ their own data licence:
 | Path | Source | Licence |
 |---|---|---|
 | `tests/data/feeds/adsblol/` | adsb.lol API response | ODbL-1.0 |
+
+Aircraft reference data (`tools/aircraftdata/`, `docs/data-sources.md` §3):
+
+| Data | Source | Licence | Shipped? |
+|---|---|---|---|
+| `aircraft.db3`: airports | OurAirports | Public domain | Yes |
+| `aircraft.db3`: US aircraft, type designators | FAA Releasable Aircraft Database, FAA JO 7360.1 | US Government work, public domain | Yes |
+| `airlines.db3` | OpenFlights `airlines.dat` | ODbL-1.0 (contents DbCL-1.0); ship `NOTICE.txt` | Yes, as a separate ODbL database |
+| tar1090-db `aircraft.csv.gz` | github.com/wiedehopf/tar1090-db (csv branch), based on the Mictronics aircraft database | **No licence stated** (repository checked 2026-12-13: no LICENSE file, no terms in the README) | **No.** Downloaded only on the user's request, on the user's machine (`jetsked::aircraft::Tar1090Db`, `jetsked-cli aircraft fetch-tar1090db`), with the attribution "tar1090-db by wiedehopf, based on the aircraft database maintained by Mictronics" |

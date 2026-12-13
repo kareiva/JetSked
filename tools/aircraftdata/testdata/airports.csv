@@ -1,0 +1,6 @@
+"id","ident","type","name","latitude_deg","longitude_deg","elevation_ft","continent","iso_country","iso_region","municipality","scheduled_service","icao_code","iata_code","gps_code","local_code","home_link","wikipedia_link","keywords"
+1,"XXAA","large_airport","Fake International",54.5,25.25,"650","EU","XX","XX-01","Fakeville","yes","XXAA","XQA","XXAA","","","",""
+2,"XXAB","small_airport","Old Format Field",55.0,26.0,"","EU","XX","XX-01","","no","","","XXAB","","","",""
+3,"XX-0001","heliport","Heliport Without Codes",55.1,26.1,"100","EU","XX","XX-01","","no","","","","","","",""
+4,"XXAC","closed","Closed Field",55.2,26.2,"10","EU","XX","XX-01","","no","XXAC","XQC","XXAC","","","",""
+5,"XX-0002","medium_airport","IATA Only",-33.5,151.25,"10","OC","XX","XX-02","","yes","","XQD","","","","",""
