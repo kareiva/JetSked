@@ -2,6 +2,8 @@
 // Copyright (C) 2026 The JetSked contributors
 #include "jetsked/gui/slippy_map.h"
 
+#include "jetsked/gui/tile_decoder.h"
+
 #include <QDesktopServices>
 #include <QFontMetrics>
 #include <QKeyEvent>
@@ -97,10 +99,14 @@ void SlippyMapWidget::setTile(quint32 provider, quint64 tile_key, const QByteArr
 {
     if (provider != static_cast<quint32>(m_provider.id))
         return;
-    auto img = std::make_unique<QImage>();
-    if (!img->loadFromData(image) || img->isNull())
+    setTileImage(provider, tile_key, TileDecoder::decode(image));
+}
+
+void SlippyMapWidget::setTileImage(quint32 provider, quint64 tile_key, const QImage &image)
+{
+    if (provider != static_cast<quint32>(m_provider.id) || image.isNull())
         return;
-    m_tiles.insert(tile_key, img.release());
+    m_tiles.insert(tile_key, new QImage(image)); // QCache owns it; shares the pixels
     update();
 }
 

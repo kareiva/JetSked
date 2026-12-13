@@ -50,6 +50,8 @@ public:
 
     /// A tile from the fetcher; ignored if for another provider or undecodable.
     void setTile(quint32 provider, quint64 tile_key, const QByteArray &image);
+    /// A tile already decoded (gui::TileDecoder, off the GUI thread).
+    void setTileImage(quint32 provider, quint64 tile_key, const QImage &image);
 
 Q_SIGNALS:
     /// The tiles the map needs now (TileId::key()); connect to TileFetcher::request.

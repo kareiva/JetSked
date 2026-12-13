@@ -15,6 +15,7 @@
 #include "jetsked/gui/options_dialog.h"
 #include "jetsked/gui/secret_store.h"
 #include "jetsked/gui/slippy_map.h"
+#include "jetsked/gui/tile_decoder.h"
 #include "jetsked/maps/provider.h"
 #include "jetsked/maps/tile_cache.h"
 #include "jetsked/maps/tile_fetcher.h"
@@ -40,6 +41,7 @@
 #include <QMessageBox>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QShortcut>
 #include <QStatusBar>
 #include <QTableWidget>
 #include <QTimer>
@@ -121,7 +123,12 @@ MainWindow::MainWindow(QWidget *parent)
     m_tiles->moveToThread(&m_tile_thread);
     connect(&m_tile_thread, &QThread::finished, m_tiles, &QObject::deleteLater);
     connect(m_map, &gui::SlippyMapWidget::tilesWanted, m_tiles, &maps::TileFetcher::request);
-    connect(m_tiles, &maps::TileFetcher::tileReady, m_map, &gui::SlippyMapWidget::setTile);
+    // decoded in the tile thread too; the GUI thread only paints
+    auto *decoder = new gui::TileDecoder;
+    decoder->moveToThread(&m_tile_thread);
+    connect(&m_tile_thread, &QThread::finished, decoder, &QObject::deleteLater);
+    connect(m_tiles, &maps::TileFetcher::tileReady, decoder, &gui::TileDecoder::decodeTile);
+    connect(decoder, &gui::TileDecoder::tileDecoded, m_map, &gui::SlippyMapWidget::setTileImage);
     m_tile_thread.setObjectName(QStringLiteral("jetsked-tiles"));
     m_tile_thread.start();
     applyMapProvider(m_settings.map_provider);
@@ -282,9 +289,21 @@ void MainWindow::buildUi()
         showPlaneInfo(plane, m_map->mapToGlobal(m_map->rect().center()));
     });
 
+    // the plane details close with Escape and when the map moves
+    auto *esc = new QShortcut(QKeySequence(Qt::Key_Escape), m_map, this, &MainWindow::hidePlaneInfo);
+    esc->setContext(Qt::WindowShortcut);
+    connect(m_map, &gui::SlippyMapWidget::viewChanged, this, &MainWindow::hidePlaneInfo);
+
     // click on the map: a plane shows its details; elsewhere it sets the DX
     // locator (Shift: my locator)
     connect(m_map, &gui::SlippyMapWidget::clicked, this, [this](const geo::GeoPoint &g) {
+        // a click closes the plane details; a click on the open details only closes them
+        if (m_plane_info) {
+            const bool on_info = m_plane_info->geometry().contains(m_map->mapFromGlobal(QCursor::pos()));
+            hidePlaneInfo();
+            if (on_info)
+                return;
+        }
         const auto view = m_map->viewport();
         const QPointF at = view.toScreen(g);
         // hit test against what is drawn now (a few hundred projections)
@@ -907,6 +926,13 @@ void MainWindow::showPlaneView()
     m_map->update();
 }
 
+void MainWindow::hidePlaneInfo()
+{
+    if (m_plane_info)
+        m_plane_info->deleteLater();
+    m_plane_info = nullptr;
+}
+
 void MainWindow::showPlaneInfo(const ShownPlane &sp, QPoint global_pos)
 {
     const PlaneInfo &p = sp.plane;
@@ -948,19 +974,24 @@ void MainWindow::showPlaneInfo(const ShownPlane &sp, QPoint global_pos)
     }
     html += QStringLiteral("<table cellspacing=\"2\">%1</table>").arg(rows.join(QString()));
 
-    // a small popup that closes when the user clicks elsewhere
-    auto *popup = new QLabel(html, this, Qt::Popup);
-    popup->setAttribute(Qt::WA_DeleteOnClose);
-    popup->setTextFormat(Qt::RichText);
-    popup->setFrameShape(QFrame::StyledPanel);
-    popup->setMargin(8);
-    popup->setWordWrap(false);
-    // a fixed size: on Wayland a popup whose size depends on its width
-    // (rich-text QLabel) can loop forever between the compositor's
-    // configure and the label's new size hint, hanging the GUI thread
-    popup->setFixedSize(popup->sizeHint());
-    popup->move(global_pos + QPoint(14, 14));
-    popup->show();
+    // An overlay inside the map, not a Qt::Popup window: on Wayland a popup
+    // holds an input grab, and a grab the compositor does not release froze
+    // the window until it was moved. The next click on the map closes it.
+    hidePlaneInfo();
+    auto *info = new QLabel(html, m_map);
+    info->setTextFormat(Qt::RichText);
+    info->setWordWrap(false);
+    info->setFrameShape(QFrame::StyledPanel);
+    info->setMargin(8);
+    info->setAutoFillBackground(true);
+    info->setAttribute(Qt::WA_TransparentForMouseEvents); // clicks reach the map
+    info->setFixedSize(info->sizeHint());
+    QPoint at = m_map->mapFromGlobal(global_pos) + QPoint(14, 14);
+    at.setX(std::clamp(at.x(), 0, std::max(0, m_map->width() - info->width())));
+    at.setY(std::clamp(at.y(), 0, std::max(0, m_map->height() - info->height())));
+    info->move(at);
+    info->show();
+    m_plane_info = info;
 }
 
 void MainWindow::downloadVisibleArea()

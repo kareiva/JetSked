@@ -121,6 +121,7 @@ private:
     /// A plane on the map or in the list, with its score if a path is shown.
     using ShownPlane = gui::ShownPlane;
     void showPlaneInfo(const ShownPlane &plane, QPoint global_pos);
+    void hidePlaneInfo();
     void downloadVisibleArea();
     void showOptions();
     void runWizard();
@@ -146,6 +147,7 @@ private:
     QComboBox *m_band = nullptr;
     QActionGroup *m_provider_group = nullptr; ///< View ▸ Map
     QLabel *m_status_path = nullptr;
+    QPointer<QLabel> m_plane_info;        ///< plane details overlay on the map
     QToolButton *m_status_feed = nullptr; ///< per-feed counts; opens the feed options
     QLabel *m_status_elevation = nullptr;
     std::shared_ptr<gui::PathLayer> m_path_layer;

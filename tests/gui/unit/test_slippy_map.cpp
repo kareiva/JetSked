@@ -3,6 +3,7 @@
 
 #include "jetsked/gui/map_layers.h"
 #include "jetsked/gui/slippy_map.h"
+#include "jetsked/gui/tile_decoder.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -106,7 +107,10 @@ TEST_CASE("the attribution is always drawn bottom-right", "[gui][map]")
     };
     map.addLayer(std::make_shared<Fill>());
     const QImage shot = map.grab().toImage();
-    CHECK(QColor(shot.pixel(r.center())).lightness() > 128);
+    // sample the box's padding, not its centre: the text is drawn there,
+    // and without fonts (CI containers) Qt draws glyphs as solid boxes
+    INFO("attribution box " << r.x() << ',' << r.y() << ' ' << r.width() << 'x' << r.height());
+    CHECK(QColor(shot.pixel(r.topLeft() + QPoint(2, 1))).lightness() > 128);
 }
 
 TEST_CASE("drag pans, a click reports the position, the wheel zooms", "[gui][map]")
@@ -210,4 +214,30 @@ TEST_CASE("plane symbols: altitude colours and an airliner shape", "[gui][map]")
     p.end();
     CHECK(QColor(img.pixel(49, 40)) != QColor(Qt::white)); // nose, east
     CHECK(QColor(img.pixel(40, 28)) == QColor(Qt::white)); // nothing north
+}
+
+TEST_CASE("tiles are decoded once into the paint format", "[gui][map]")
+{
+    // an indexed (palette) PNG, like OSM serves
+    QImage src(8, 8, QImage::Format_Indexed8);
+    src.setColorTable({qRgb(10, 20, 30), qRgb(200, 210, 220)});
+    src.fill(1);
+    QByteArray png;
+    QBuffer buf(&png);
+    REQUIRE(buf.open(QIODevice::WriteOnly));
+    REQUIRE(src.save(&buf, "PNG"));
+
+    const QImage img = TileDecoder::decode(png);
+    REQUIRE_FALSE(img.isNull());
+    CHECK(img.format() == QImage::Format_ARGB32_Premultiplied);
+    CHECK(img.pixel(3, 3) == qRgb(200, 210, 220));
+    CHECK(TileDecoder::decode("not an image").isNull());
+
+    TileDecoder decoder;
+    int got = 0;
+    QObject::connect(&decoder, &TileDecoder::tileDecoded,
+                     [&](quint32, quint64 key, const QImage &i) { got += key == 42 && !i.isNull() ? 1 : 0; });
+    decoder.decodeTile(1, 42, png);
+    decoder.decodeTile(1, 43, "broken"); // nothing emitted
+    CHECK(got == 1);
 }
