@@ -8,6 +8,7 @@
 #include "jetsked/version.h"
 
 #include <QApplication>
+#include <QIcon>
 #include <QStringLiteral>
 
 #include <cstdio>
@@ -18,6 +19,12 @@ int main(int argc, char *argv[])
     QApplication::setApplicationName(QStringLiteral("JetSked"));
     QApplication::setApplicationVersion(QString::fromLatin1(jetsked::kVersionFull));
     QApplication::setDesktopFileName(QString::fromLatin1(jetsked::kApplicationId));
+    // the installed theme icon, else the copy built into the binary
+    QIcon fallback;
+    for (const char *size : {"32x32", "64x64", "256x256"})
+        fallback.addFile(
+            QStringLiteral(":/icons/%1/apps/io.github.kareiva.JetSked.png").arg(QLatin1StringView(size)));
+    QApplication::setWindowIcon(QIcon::fromTheme(QString::fromLatin1(jetsked::kApplicationId), fallback));
 
     const auto paths = jetsked::Paths::resolve();
     if (!paths.ensureExist())

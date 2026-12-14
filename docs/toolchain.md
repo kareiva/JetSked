@@ -28,7 +28,7 @@ minimum in `AGENTS.md`.
   WebSockets. Without it, `find_package(Qt6 COMPONENTS HttpServer)` fails.
   Install both. (Found by the first Debian 13 CI run, 2026-12-12.)
 - **Fedora's Catch2 v3 is `catch-devel`.** `catch2-devel` on Fedora 44 is
-  still Catch2 **2.13**. The CI and the README must install `catch-devel`.
+  still Catch2 **2.13**. The CI and `CONTRIBUTING.md` must install `catch-devel`.
 - **CMake 4 on Fedora.** CMake 4 dropped compatibility with
   `cmake_minimum_required` versions below 3.5. Our `3.24` minimum is
   unaffected. Avoid third-party `FetchContent` projects that declare an

@@ -91,7 +91,7 @@ and `ScoutBase.Stations/StationDatabaseUpdater.cs`.
 
 ## ON4KST chat
 
-**Status: pending maintainer approval.** Added with the chat tab under the
+**Status: approved by the maintainer on 2026-12-13.** Added with the chat tab under the
 map (`src/net/kst/`, `src/app/gui/chat/`).
 
 - **What is sent, and to whom.** To the ON4KST server

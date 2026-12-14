@@ -150,11 +150,6 @@ Stage 2.
 ## Stage 9 — App (Milestone 6)
 
 - [ ] **(human)** Try OpenSky with your own API client: Planes ▸ OpenSky.
-- [ ] **(human)** Try the ON4KST chat tab with your own login (Options ▸
-      Chat, then Connect): check that the login works, that the user list
-      matches the website's, and that sent messages appear. The frame layouts
-      come from KST4Contest and are tested only against a fake server. Approve
-      or change the "ON4KST chat" section of `docs/privacy.md`.
 - [ ] ON4KST chat follow-ups: show the users' away state (the meaning of the
       `state` field is not known yet), make a private message easier than
       typing `/cq CALL text`, and add an option to reconnect at start-up if

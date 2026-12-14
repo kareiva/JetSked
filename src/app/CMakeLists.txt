@@ -23,3 +23,12 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/gui/chat/sources.cmake)    # ON4KST chat tab
 jetsked_add_executable(jetsked
     SOURCES main.cpp mainwindow.cpp mainwindow.h
     DEPS JetSked::gui)
+# The window icon, also when JetSked runs from the build tree (not
+# installed, so the icon theme does not have it).
+qt_add_resources(jetsked "jetsked_icons"
+    PREFIX "/icons"
+    BASE "${PROJECT_SOURCE_DIR}/packaging/icons/hicolor"
+    FILES
+        "${PROJECT_SOURCE_DIR}/packaging/icons/hicolor/32x32/apps/io.github.kareiva.JetSked.png"
+        "${PROJECT_SOURCE_DIR}/packaging/icons/hicolor/64x64/apps/io.github.kareiva.JetSked.png"
+        "${PROJECT_SOURCE_DIR}/packaging/icons/hicolor/256x256/apps/io.github.kareiva.JetSked.png")

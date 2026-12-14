@@ -25,6 +25,10 @@ install(FILES "${PROJECT_BINARY_DIR}/${JETSKED_APP_ID}.metainfo.xml"
         DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
 install(FILES "${PROJECT_SOURCE_DIR}/packaging/icons/${JETSKED_APP_ID}.svg"
         DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+# Pre-scaled sizes of the logo (a bitmap): sharper than the desktop's own
+# scaling of the scalable icon at small sizes.
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/packaging/icons/hicolor/"
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor)
 
 # Licence and attribution files.
 install(FILES "${PROJECT_SOURCE_DIR}/COPYING"

@@ -517,8 +517,8 @@ spec copy like the version.
 
 **P4. `packaging/rpm/jetsked.spec`: add `BuildRequires: zlib-ng-compat-devel`**
 (or `pkgconfig(zlib)`), because `cmake/JetSkedDependencies.cmake` requires
-zlib directly. Also add it to the `dnf install` line in `release.yml` and the
-README.
+zlib directly. Also add it to the `dnf install` line in `release.yml` and
+`CONTRIBUTING.md`.
 
 **P5. `packaging/rpm/jetsked.spec` `%check`: `export QT_QPA_PLATFORM=offscreen`**
 before `%ctest`, so COPR and `release.yml` test the same way.

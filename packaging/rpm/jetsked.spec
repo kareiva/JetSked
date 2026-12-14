@@ -61,6 +61,7 @@ appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/io.github.kare
 %{_datadir}/applications/io.github.kareiva.JetSked.desktop
 %{_metainfodir}/io.github.kareiva.JetSked.metainfo.xml
 %{_datadir}/icons/hicolor/scalable/apps/io.github.kareiva.JetSked.svg
+%{_datadir}/icons/hicolor/*x*/apps/io.github.kareiva.JetSked.png
 %{_datadir}/%{name}/
 %exclude %{_docdir}/JetSked
 

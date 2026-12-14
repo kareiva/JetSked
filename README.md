@@ -1,88 +1,130 @@
+<p align="center">
+  <img src="assets/jetsked-compass-color.png" alt="JetSked logo" width="128">
+</p>
+
 # JetSked
 
-JetSked predicts **aircraft-scatter propagation** for VHF, UHF and microwave
-amateur radio: it shows which aircraft can reflect a signal between two
-stations, and when. It is a native Linux rewrite of
-[AirScout](https://github.com/dl2alf/AirScout) by DL2ALF, written in C++23 and
-Qt 6. There is no Mono, .NET or Wine anywhere.
+JetSked tells you which aircraft can reflect your VHF, UHF or microwave signal
+to another station, and when. Enter your locator and the other station's, pick
+a band, and it draws the path on the map, works out how high a plane has to be
+for both of you to see it, and scores the planes in the air right now by how
+useful they are for a contact.
 
-**Status: early development (0.1.0).** The project builds and tests, but it
-does nothing useful yet. See [`TODO.md`](TODO.md) for the work plan.
+It is a rewrite of [AirScout](https://github.com/dl2alf/AirScout) by DL2ALF
+for Linux. The maths and the network protocols come from AirScout; the code is
+new.
 
-## Supported systems
+![JetSked with a 144 MHz path from KO24 to KO26, live planes on the map and the ON4KST chat](assets/screenshot.png)
 
-Fedora 44 and newer, and Debian 13 (trixie). Other distributions may work but
-are not tested.
+## Status
 
-## Building
+JetSked is young (version 0.1.x) but already useful on the air. It has the
+map with Maidenhead locators, the path and its elevation profile, live planes
+from your own receiver or online feeds, scoring, a DX history, and the
+ON4KST chat. Antenna and radio control (rotators, Doppler correction over
+hamlib) and a few of AirScout's extras (history replay, watch-list mode) are
+still missing. [`TODO.md`](TODO.md) has the full list.
 
-Install the dependencies:
+It runs on Fedora 44 or newer and Debian 13 (trixie). Other distributions may
+work with the standalone build, but we don't test them.
 
-```sh
-# Fedora 44+
-sudo dnf install cmake ninja-build gcc-c++ pkgconf-pkg-config \
-    qt6-qtbase-devel qt6-qthttpserver-devel qt6-qtcharts-devel qt6-qtserialport-devel \
-    qtkeychain-qt6-devel hamlib-devel libzip-devel libzstd-devel sqlite-devel catch-devel
+## Why a native rewrite?
 
-# Debian 13
-sudo apt install cmake ninja-build g++ pkg-config \
-    qt6-base-dev qt6-httpserver-dev qt6-websockets-dev qt6-charts-dev qt6-serialport-dev qtkeychain-qt6-dev \
-    libhamlib-dev libzip-dev libzstd-dev libsqlite3-dev libqt6sql6-sqlite catch2
-```
+AirScout is a Windows program written in C# with WinForms. On Linux it can
+run under Mono, but WinForms on Mono is a compatibility layer that is no
+longer developed, numbers break in locales with a decimal comma, and the
+program never feels at home on a Linux desktop. We wanted something that
+installs from a package and starts like any other program.
 
-On Fedora, Catch2 v3 is `catch-devel`; `catch2-devel` is the old v2.
+We chose a **native desktop application** and not a web app. JetSked has to talk
+to things on your desk and your LAN. It speaks the Win-Test UDP protocol to
+loggers, will drive rotators over a serial port and radios through hamlib,
+reads your local ADS-B receiver, and keeps several gigabytes of elevation data
+on disk. A browser can do none of that without a local server behind it, and
+then you have two programs instead of one. A native program also works on a
+field-day laptop with a poor connection, which is exactly where you need it.
 
-Build and test:
+We chose **C++ with Qt 6**, not a port to Rust (or anything else). The port
+has to stay faithful to AirScout, because we check our numbers against
+AirScout's own output, function by function. AirScout's classes map almost
+one to one onto C++ classes, which keeps that comparison honest. Qt also
+gives us, from the distribution's own packages, the widgets, charts, serial
+ports, networking, SQLite and keyring access a radio program needs. The Rust
+equivalents are younger and mostly not packaged by Fedora and Debian, and
+being packaged there matters to us more than the language does.
 
-```sh
-cmake --preset relwithdebinfo
-cmake --build --preset relwithdebinfo
-ctest --preset relwithdebinfo
-```
+## How it differs from AirScout
 
-Other presets: `debug`, `release`, `asan` (AddressSanitizer + UBSan) and `ci`
-(warnings are errors). Build options: `-DJETSKED_BUILD_GUI=OFF` for a headless
-build (`jetsked-cli` only), and `-DJETSKED_BUILD_TESTS=OFF`.
+1. **It is native Linux software.** No Mono, .NET or Wine. It installs from an
+   RPM, a `.deb` or an AppImage and stores its files where Linux expects them.
+2. **It respects your privacy.** AirScout registers itself with airscout.eu
+   on every start, sending your call and position over plain HTTP, and it can
+   upload other stations' positions. JetSked contacts nothing unless you
+   switch it on, never uploads anyone's data, keeps passwords and API keys in
+   the desktop keyring, and binds its web server to your own computer by
+   default. The rules are in [`docs/privacy.md`](docs/privacy.md).
+3. **It uses current data, and fixes known bugs.** AirScout's elevation and
+   aircraft downloads relied on servers that are now partly gone. JetSked uses
+   Copernicus GLO-90 and GLO-30 terrain from its own mirror, and current plane
+   feeds (your own readsb/dump1090, adsb.lol, OpenSky), with the ON4KST chat
+   built in. Where AirScout's behaviour was wrong, we fixed it: locale and rounding
+   errors, off-by-one indexing, and a wrong squint angle in the plane scoring
+   among them. Every change from AirScout's behaviour (45 so far) is written
+   down with its reason in
+   [`docs/upstream-deviations.md`](docs/upstream-deviations.md).
 
-## Releasing
+## Installing
 
-Releases are built by `.github/workflows/release.yml` when a version tag is
-pushed. The tag is the only place the version is written: nothing in the
-source tree has to change for a release.
+Every [release](https://github.com/kareiva/JetSked/releases) has:
 
-- Tag a commit and push the tag:
-  `git tag -a vX.Y.Z -m "JetSked X.Y.Z" && git push origin vX.Y.Z`.
-- Or create the release on GitHub's web page with a new `vX.Y.Z` tag: the
-  workflow then attaches the packages to that release and keeps its title and
-  notes.
-
-The workflow passes the tag's version to CMake (`-DJETSKED_VERSION`) and
-rpmbuild, builds and tests a Fedora 44 RPM (from the spec) and a Debian 13
-`.deb` (CPack), and attaches `jetsked-X.Y.Z-1.fc44.x86_64.rpm`, the source RPM,
-`jetsked_X.Y.Z-1+deb13_amd64.deb` and `SHA256SUMS` to the release. The
-AppStream metainfo is generated with that version and the commit's date.
-
-A local build takes its version from the newest `v*` tag in git, or from
-`-DJETSKED_VERSION=X.Y.Z`; without either it is `0.0.0`.
-
-A tag `vX.Y.Z-<id>` (for example `v0.2.0-rc1`) becomes a GitHub pre-release;
-its packages sort before the final `X.Y.Z`. Running the workflow by hand
-(`workflow_dispatch`) is a dry run: it uploads the packages as workflow
-artifacts and creates no release.
-
-## Standalone package
-
-Each release also has a standalone x86_64 build for other Linux
-distributions, with its libraries and Qt plugins bundled. It needs glibc 2.41
-or newer (Debian 13's) and the system's X11 or Wayland, fontconfig and D-Bus.
-
+- `jetsked-X.Y.Z-1.fc44.x86_64.rpm` for Fedora,
+- `jetsked_X.Y.Z-1+deb13_amd64.deb` for Debian 13,
+- `JetSked-X.Y.Z-x86_64.AppImage`: `chmod +x` it and run it,
 - `jetsked-X.Y.Z-x86_64.tar.gz`: extract it and run `bin/jetsked` or
-  `bin/jetsked-cli` from the extracted directory.
-- `JetSked-X.Y.Z-x86_64.AppImage`: `chmod +x` it and run it; it starts the
-  GUI. For `jetsked-cli`, use the tarball.
+  `bin/jetsked-cli`.
 
-These are built by `.github/workflows/standalone.yml`, which the release
-workflow calls.
+The AppImage and the tarball bundle their libraries and need glibc 2.41 or
+newer, plus the system's X11 or Wayland, fontconfig and D-Bus.
+
+### Verifying a download
+
+Releases are signed with this key (also in
+[`RPM-GPG-KEY-jetsked`](RPM-GPG-KEY-jetsked) and attached to every release):
+
+```
+pub   ed25519/EBC04522E482D553 2026-12-13 [SC] [expires: 2029-12-12]
+      Key fingerprint = 0CA3 0B4D 2A4A 4127 9B99  241C EBC0 4522 E482 D553
+uid   JetSked releases <simonas@5grupe.lt>
+```
+
+```
+-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+mDMEax6ocxYJKwYBBAHaRw8BAQdA3wiI2Kg0k893OYiUNs4W/Wh+rYnmoyuFGEY6
+6wyisEW0JEpldFNrZWQgcmVsZWFzZXMgPHNpbW9uYXNANWdydXBlLmx0PoiZBBMW
+CgBBFiEEDKMLTSpKQSebmSQc68BFIuSC1VMFAmseqHMCGwMFCQWjmoAFCwkIBwIC
+IgIGFQoJCAsCBBYCAwECHgcCF4AACgkQ68BFIuSC1VPVbAEAglcZBwDWuoFqZcXP
+KJPghXXFsfpCu5lCCgL1A3RJ0v4BALwID9O5Mx9Ee9BQb5lLATMTwKmq+d6mNKEB
+MExp4o4D
+=ZaaT
+-----END PGP PUBLIC KEY BLOCK-----
+```
+
+Check the fingerprint before you trust the key. The RPM carries its own
+signature:
+
+```sh
+sudo rpm --import RPM-GPG-KEY-jetsked
+rpm -K jetsked-X.Y.Z-1.fc44.x86_64.rpm     # should say "digests signatures OK"
+```
+
+For the other files, check the signed checksum list:
+
+```sh
+gpg --import RPM-GPG-KEY-jetsked
+gpg --verify SHA256SUMS.asc SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
+```
 
 ## Where JetSked keeps its files
 
@@ -99,18 +141,19 @@ directories in use.
 
 ## Network use
 
-JetSked contacts no server on its own. Every network feature is listed with
-its destination in [`docs/privacy.md`](docs/privacy.md).
+JetSked contacts no server on its own. Map tiles load because the map is the
+main view; everything else, from plane feeds to the elevation download, is
+something you switch on. Every network feature and its destination is listed
+in [`docs/privacy.md`](docs/privacy.md).
 
 The ON4KST chat tab connects to `www.on4kst.org` only when you press Connect.
 It sends your ON4KST call, your password and your messages **unencrypted**,
-because ON4KST offers no TLS.
+because ON4KST offers no TLS. Don't reuse a password from somewhere else.
 
 ## Contributing
 
-Read [`AGENTS.md`](AGENTS.md): it holds the project rules for humans and
-coding agents alike. Every commit needs a `Signed-off-by:` line
-(`git commit -s`, the [DCO](https://developercertificate.org/)).
+Building from source, running the tests and making releases are described in
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Licence
 
