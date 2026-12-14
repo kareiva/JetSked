@@ -5,6 +5,7 @@
 #include "jetsked/aircraft/plane_cache.h"
 #include "jetsked/aircraft/plane_checker.h"
 #include "jetsked/core/band.h"
+#include "jetsked/core/band_settings.h"
 #include "jetsked/core/maidenhead.h"
 #include "jetsked/elevation/downloader.h"
 #include "jetsked/elevation/model.h"
@@ -24,6 +25,7 @@
 #include "jetsked/planefeeds/adsblol_feed.h"
 #include "jetsked/planefeeds/opensky_feed.h"
 #include "jetsked/planefeeds/readsb_feed.h"
+#include "jetsked/stations/station_db.h"
 #include "jetsked/version.h"
 
 #include <QAction>
@@ -301,13 +303,39 @@ void MainWindow::buildUi()
     addDockWidget(Qt::RightDockWidgetArea, planes_dock);
     buildHistoryDock();
 
+    // the tracked plane: a row in the list or a click on the map; the list
+    // selection and the map's ring follow it
+    m_tracking = new gui::PlaneTrackingController(m_plane_cache, m_planes_table, m_planes_model,
+                                                  m_plane_layer, m_map, this);
+    connect(m_tracking, &gui::PlaneTrackingController::updated, this, &MainWindow::showTrackValues);
+    connect(m_tracking, &gui::PlaneTrackingController::trackingChanged, this, &MainWindow::onTrackingChanged);
+    connect(m_tracking, &gui::PlaneTrackingController::lost, this, [this](const QString &name) {
+        statusBar()->showMessage(
+            tr("Lost %1: no position from the plane feeds — tracking stopped.").arg(name), 15'000);
+    });
+
     m_status_path = new QLabel(this);
     m_status_feed = new QToolButton(this);
     m_status_feed->setAutoRaise(true);
     m_status_feed->setToolButtonStyle(Qt::ToolButtonTextOnly);
     connect(m_status_feed, &QToolButton::clicked, this, [this] { showOptionsAt(OptionsPage::Feeds); });
     m_status_elevation = new QLabel(this);
+    // tracked plane: direction and distance from my station, and a Stop button
+    m_track_box = new QWidget(this);
+    auto *track_layout = new QHBoxLayout(m_track_box);
+    track_layout->setContentsMargins(0, 0, 0, 0);
+    m_status_track = new QLabel(m_track_box);
+    m_status_track->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    auto *stop_track = new QToolButton(m_track_box);
+    stop_track->setAutoRaise(true);
+    stop_track->setText(tr("Stop"));
+    stop_track->setToolTip(tr("Stop tracking the plane"));
+    connect(stop_track, &QToolButton::clicked, m_tracking, &gui::PlaneTrackingController::stop);
+    track_layout->addWidget(m_status_track);
+    track_layout->addWidget(stop_track);
+    m_track_box->hide();
     statusBar()->addWidget(m_status_path, 1);
+    statusBar()->addPermanentWidget(m_track_box);
     statusBar()->addPermanentWidget(m_status_elevation);
     statusBar()->addPermanentWidget(m_status_feed);
 
@@ -342,8 +370,17 @@ void MainWindow::buildUi()
         showPlaneInfo(plane, m_map->mapToGlobal(m_map->rect().center()));
     });
 
-    // the plane details close with Escape and when the map moves
-    auto *esc = new QShortcut(QKeySequence(Qt::Key_Escape), m_map, this, &MainWindow::hidePlaneInfo);
+    // Escape closes the plane details; without them, on the map or in the
+    // plane list, it stops tracking. The details also close when the map moves.
+    auto *esc = new QShortcut(QKeySequence(Qt::Key_Escape), m_map, this, [this] {
+        if (m_plane_info) {
+            hidePlaneInfo();
+            return;
+        }
+        const QWidget *f = QApplication::focusWidget();
+        if (!f || f == m_map || f == m_planes_table || m_planes_table->isAncestorOf(f))
+            m_tracking->stop();
+    });
     esc->setContext(Qt::WindowShortcut);
     connect(m_map, &gui::SlippyMapWidget::viewChanged, this, &MainWindow::hidePlaneInfo);
 
@@ -372,7 +409,11 @@ void MainWindow::buildUi()
             }
         }
         if (hit) {
-            showPlaneInfo(*hit, QCursor::pos());
+            // a click on a plane tracks it and shows its details; a click on
+            // the tracked plane stops tracking
+            const ShownPlane plane = *hit; // tracking may swap the view
+            if (m_tracking->toggle(plane.plane.hex))
+                showPlaneInfo(plane, QCursor::pos());
             return;
         }
         const auto loc = maidenhead::fromLatLon(g, true, 3);
@@ -434,6 +475,11 @@ void MainWindow::buildMenus()
     }
     planes->addSeparator();
     planes->addAction(tr("Feed &settings…"), this, [this] { showOptionsAt(OptionsPage::Feeds); });
+    planes->addSeparator();
+    m_stop_tracking =
+        planes->addAction(tr("Stop &tracking"), m_tracking, &gui::PlaneTrackingController::stop);
+    m_stop_tracking->setEnabled(false);
+    m_stop_tracking->setStatusTip(tr("Click a plane on the map or in the plane list to track it."));
 
     auto *settings = menuBar()->addMenu(tr("&Settings"));
     settings->addAction(tr("&Options…"), this, &MainWindow::showOptions);
@@ -458,6 +504,7 @@ void MainWindow::loadFields()
         m_map->setZoom(6);
     }
     refreshHistory();
+    updateTrackStation();
 }
 
 void MainWindow::saveSettings()
@@ -469,6 +516,7 @@ void MainWindow::saveSettings()
     m_settings.band = m_band->currentData().toString();
     m_settings.dx_history = m_dx_history.entries();
     updateChatStation(); // my call or locator may have changed
+    updateTrackStation();
     if (auto r = m_settings.save(m_paths.settingsFile()); !r)
         statusBar()->showMessage(r.error().message, 10'000);
 }
@@ -758,6 +806,8 @@ void MainWindow::mergeFeeds()
         m_plane_cache->insertOrUpdateIfNewer(reports);
     }
     m_plane_cache->removeOlderThan(cutoff);
+    // the tracked plane follows the new positions (or is lost)
+    m_tracking->update();
 }
 
 void MainWindow::updateFeedStatus()
@@ -891,6 +941,8 @@ void MainWindow::showPath()
         // e.g. the DX call was cleared: the old path is no longer shown
         m_path_generation = 0; // drops a calculation still under way (generations start at 1)
         m_have_paths = false;
+        m_path_station.reset();
+        updateTrackStation();
         m_path_layer->setPaths({});
         m_chart->clear();
         m_terrain_chart->clear();
@@ -909,6 +961,7 @@ void MainWindow::showPath()
     r.dx = {.call = dx_call.toStdString(), .loc = dx_loc.toStdString()};
     r.planes_max_alt_m = m_settings.planes_max_alt_m;
     r.terrain_profile = true;
+    m_requested_my_loc = my_loc;
     m_path_generation = m_path_controller->request(r);
     m_status_path->setText(tr("Calculating the path…"));
 }
@@ -921,6 +974,16 @@ void MainWindow::onPaths(const appcore::PathSet &set)
     if (!set.errors.empty())
         m_status_path->setText(set.errors.front());
     m_have_paths = !set.paths.empty();
+    m_path_station.reset();
+    if (!set.paths.empty()) {
+        const auto &my = set.paths.front().result.my;
+        m_path_station =
+            PathStation{.my_loc = m_requested_my_loc,
+                        .band = set.band,
+                        .station = {.position = my.site.location.position, .height_asl_m = my.antennaAslM()},
+                        .radius_km = set.paths.front().result.band_setting.effectiveRadiusKm()};
+    }
+    updateTrackStation();
     for (const auto &v : set.paths) {
         // the stretches both stations can use: green, under the path line
         for (const auto &stretch : v.visible)
@@ -980,10 +1043,53 @@ void MainWindow::showPlaneView()
     auto view = m_plane_view->take();
     if (!view)
         return;
-    m_plane_layer->setPlanes(view->marks);
-    m_planes_model->setView(view);
+    // map marks and list rows, with the tracked plane's ring and row
+    m_tracking->showView(view);
     m_shown = std::move(view);
-    m_map->update();
+}
+
+void MainWindow::updateTrackStation()
+{
+    const QString loc = m_my_loc->text().trimmed();
+    const Band band =
+        bands::parseEnumName(m_band->currentData().toString().toStdString()).value_or(Band::B144M);
+    if (m_path_station && m_path_station->band == band &&
+        m_path_station->my_loc.compare(loc, Qt::CaseInsensitive) == 0) {
+        m_tracking->tracker().setStation(m_path_station->station, m_path_station->radius_km);
+        return;
+    }
+    // no path for this locator yet: the locator's centre, the band's default
+    // antenna height over sea level (the ground elevation comes with the path)
+    const auto centre = maidenhead::toLatLon(loc.toStdString());
+    if (!centre) {
+        m_tracking->tracker().setStation(std::nullopt, geo::kEarthRadiusKm);
+        return;
+    }
+    const auto qrv = stations::defaultQrv(m_my_call->text().trimmed().toUpper().toStdString(),
+                                          loc.toUpper().toStdString(), band);
+    m_tracking->tracker().setStation(
+        track::Station{.position = *centre, .height_asl_m = qrv.antenna_height_m},
+        defaultBandSetting(band).effectiveRadiusKm());
+}
+
+void MainWindow::showTrackValues()
+{
+    const auto &t = m_tracking->tracker().current();
+    if (!t)
+        return;
+    m_status_track->setText(gui::trackReadout(*t));
+    m_track_box->setToolTip(gui::trackDetails(*t, m_tracking->tracker()));
+    m_track_box->show();
+}
+
+void MainWindow::onTrackingChanged(bool tracking)
+{
+    m_stop_tracking->setEnabled(tracking);
+    hidePlaneInfo(); // the details of a plane no longer tracked (a map click reopens them)
+    if (tracking)
+        return;
+    m_track_box->hide();
+    m_status_track->clear();
 }
 
 void MainWindow::hidePlaneInfo()

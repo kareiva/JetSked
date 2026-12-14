@@ -15,6 +15,8 @@
 #include <QStaticText>
 #include <QString>
 
+#include <cstddef>
+#include <optional>
 #include <vector>
 
 class QPainter;
@@ -83,12 +85,20 @@ public:
     [[nodiscard]] static QColor altitudeColor(double alt_m);
     /// The silhouette, nose up (north), about \p length_px long, centred on 0/0.
     [[nodiscard]] static QPainterPath silhouette(double length_px);
+    /// New planes; the selection is cleared (it indexes the old ones).
     void setPlanes(std::vector<Plane> planes);
     [[nodiscard]] const std::vector<Plane> &planes() const noexcept { return m_planes; }
+    /// Highlight planes()[\p index] (the tracked plane), drawn on top with a
+    /// ring; nullopt or an index out of range: none.
+    void setSelected(std::optional<std::size_t> index) noexcept;
+    [[nodiscard]] std::optional<std::size_t> selected() const noexcept { return m_selected; }
+    /// The ring around the selected plane.
+    [[nodiscard]] static QColor selectionColor();
     void paint(QPainter &p, const maps::Viewport &view) const override;
 
 private:
     std::vector<Plane> m_planes;
+    std::optional<std::size_t> m_selected;
     // labels laid out for m_labels_font (GUI thread only, like paint())
     mutable QHash<QString, QStaticText> m_labels;
     mutable QFont m_labels_font;

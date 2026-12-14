@@ -11,10 +11,13 @@
 #include "jetsked/appcore/dx_history.h"
 #include "jetsked/appcore/path_controller.h"
 #include "jetsked/appcore/plane_controller.h"
+#include "jetsked/core/band.h"
 #include "jetsked/core/paths.h"
 #include "jetsked/core/settings.h"
+#include "jetsked/core/track.h"
 #include "jetsked/elevation/tile_store.h"
 #include "jetsked/gui/map_layers.h"
+#include "jetsked/gui/plane_tracking.h"
 #include "jetsked/gui/plane_view.h"
 #include "jetsked/net/kst/client.h"
 #include "jetsked/planefeeds/feed_runner.h"
@@ -136,6 +139,13 @@ private:
     using ShownPlane = gui::ShownPlane;
     void showPlaneInfo(const ShownPlane &plane, QPoint global_pos);
     void hidePlaneInfo();
+    /// The tracked plane: my station for its direction (from the shown path
+    /// if it starts at my locator, else the locator's centre with the band's
+    /// default antenna height over sea level).
+    void updateTrackStation();
+    /// The tracking read-out in the status bar.
+    void showTrackValues();
+    void onTrackingChanged(bool tracking);
     void downloadVisibleArea();
     void showOptions();
     void runWizard();
@@ -166,6 +176,20 @@ private:
     QPointer<QLabel> m_plane_info;        ///< plane details overlay on the map
     QToolButton *m_status_feed = nullptr; ///< per-feed counts; opens the feed options
     QLabel *m_status_elevation = nullptr;
+    QWidget *m_track_box = nullptr; ///< tracked plane read-out and its Stop button
+    QLabel *m_status_track = nullptr;
+    QAction *m_stop_tracking = nullptr; ///< Planes ▸ Stop tracking
+    gui::PlaneTrackingController *m_tracking = nullptr;
+    /// My station as the shown path resolved it (ground elevation + antenna,
+    /// effective radius), for the locator and band it was calculated for.
+    struct PathStation {
+        QString my_loc;
+        Band band = Band::None;
+        track::Station station;
+        double radius_km = 0.0;
+    };
+    std::optional<PathStation> m_path_station;
+    QString m_requested_my_loc; ///< my locator of the path being calculated
     std::shared_ptr<gui::PathLayer> m_path_layer;
     std::shared_ptr<gui::PlaneLayer> m_plane_layer;
     std::shared_ptr<gui::LocatorGridLayer> m_grid_layer;

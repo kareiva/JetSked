@@ -32,8 +32,8 @@ work with the standalone build, but we don't test them.
 
 AirScout is a Windows program written in C# with WinForms. On Linux it can
 run under Mono, but WinForms on Mono is a compatibility layer that is no
-longer developed, numbers break in locales with a decimal comma, and the
-program never feels at home on a Linux desktop. We wanted something that
+longer developed, numbers can be misread in locales with a decimal comma,
+and the program doesn't quite feel at home on a Linux desktop. We wanted something that
 installs from a package and starts like any other program.
 
 We chose a **native desktop application** and not a web app. JetSked has to talk
@@ -57,19 +57,20 @@ being packaged there matters to us more than the language does.
 
 1. **It is native Linux software.** No Mono, .NET or Wine. It installs from an
    RPM, a `.deb` or an AppImage and stores its files where Linux expects them.
-2. **It respects your privacy.** AirScout registers itself with airscout.eu
-   on every start, sending your call and position over plain HTTP, and it can
-   upload other stations' positions. JetSked contacts nothing unless you
+2. **It respects your privacy.** AirScout was designed around its own
+   server: it registers with airscout.eu on every start, sending your call and
+   position over plain HTTP, and it can upload other stations' positions. JetSked contacts nothing unless you
    switch it on, never uploads anyone's data, keeps passwords and API keys in
    the desktop keyring, and binds its web server to your own computer by
    default. The rules are in [`docs/privacy.md`](docs/privacy.md).
-3. **It uses current data, and fixes known bugs.** AirScout's elevation and
-   aircraft downloads relied on servers that are now partly gone. JetSked uses
+3. **It uses current data, and corrects known issues.** AirScout's
+   elevation and aircraft downloads relied on servers that are now partly
+   gone. JetSked uses
    Copernicus GLO-90 and GLO-30 terrain from its own mirror, and current plane
    feeds (your own readsb/dump1090, adsb.lol, OpenSky), with the ON4KST chat
-   built in. Where AirScout's behaviour was wrong, we fixed it: locale and rounding
-   errors, off-by-one indexing, and a wrong squint angle in the plane scoring
-   among them. Every change from AirScout's behaviour (45 so far) is written
+   built in. Where AirScout's results looked incorrect or incomplete, we corrected
+   them: locale-dependent number parsing, rounding, indexing, and the squint
+   angle in the plane scoring among them. Every change from AirScout's behaviour (45 so far) is written
    down with its reason in
    [`docs/upstream-deviations.md`](docs/upstream-deviations.md).
 

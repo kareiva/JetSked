@@ -160,8 +160,7 @@ transliterate. Exit: the first-run wizard, elevation download, path display,
 live planes, elevation chart and options all work.
 
 - [ ] `MainWindow` follow-ups: open the horizon and station dialogs from it,
-      click a plane to select/track it, Multi mode with the watch list, and
-      remember the window layout.
+      Multi mode with the watch list, and remember the window layout.
 - [ ] Options dialog: pages for the station and map provider (`Settings`
       has them; the main window edits them in its tool bar and menus).
 - [ ] Settings importer (`appcore/settings_import.h`, tested on hand-made

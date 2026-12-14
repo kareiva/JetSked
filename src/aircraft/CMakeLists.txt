@@ -9,6 +9,7 @@ jetsked_add_library(aircraft
             nearest_planes.cpp
             plane_cache.cpp
             plane_checker.cpp
+            plane_tracker.cpp
             position_db.cpp
             tar1090_db.cpp
     DEPS JetSked::core JetSked::propagation Qt6::Sql Qt6::Network ZLIB::ZLIB)

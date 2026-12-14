@@ -31,6 +31,7 @@ add_executable(jetsked_tests
     unit/test_nearest_planes.cpp
     unit/test_plane_cache.cpp
     unit/test_plane_checker.cpp
+    unit/test_plane_tracker.cpp
     unit/test_position_db.cpp
     unit/test_readsb_feed.cpp
     unit/test_online_feeds.cpp

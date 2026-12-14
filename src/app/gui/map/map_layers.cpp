@@ -203,16 +203,24 @@ void PlaneLayer::paint(QPainter &p, const maps::Viewport &view) const
     }
     const QTransform base = p.transform();
     const QPen outline(QColor(0, 0, 0, 210), 0.9);
-    for (const Plane &plane : m_planes) {
+    const auto draw = [&](const Plane &plane, bool selected) {
         const QPointF s = view.toScreen(plane.position);
         if (!visible.contains(s))
-            continue;
+            return;
         if (plane.halo.isValid()) {
             QColor ring = plane.halo;
             ring.setAlpha(110);
             p.setPen(QPen(plane.halo, 2.0));
             p.setBrush(ring);
             p.drawEllipse(s, 17.0, 17.0);
+        }
+        if (selected) {
+            // the tracked plane: a thick ring with a white edge, readable on any map style
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(255, 255, 255, 230), 6.0));
+            p.drawEllipse(s, 21.0, 21.0);
+            p.setPen(QPen(selectionColor(), 3.5));
+            p.drawEllipse(s, 21.0, 21.0);
         }
         // rotated silhouette (setTransform: cheaper than save/restore per plane)
         p.setTransform(QTransform(base).translate(s.x(), s.y()).rotate(plane.heading_deg));
@@ -231,20 +239,37 @@ void PlaneLayer::paint(QPainter &p, const maps::Viewport &view) const
                 it = m_labels.insert(plane.label, std::move(text));
             }
             const QSizeF size = it->size();
-            const QRectF box(s + QPointF(15.0, -size.height() / 2.0), size + QSizeF(6.0, 0.0));
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(255, 255, 255, 190));
+            const QRectF box(s + QPointF(selected ? 22.0 : 15.0, -size.height() / 2.0),
+                             size + QSizeF(6.0, 0.0));
+            p.setPen(selected ? QPen(selectionColor(), 1.5) : QPen(Qt::NoPen));
+            p.setBrush(QColor(255, 255, 255, selected ? 235 : 190));
             p.drawRoundedRect(box, 3.0, 3.0);
             p.setPen(QColor(20, 20, 20));
             p.drawStaticText(box.topLeft() + QPointF(3.0, 0.0), *it);
         }
-    }
+    };
+    for (std::size_t i = 0; i < m_planes.size(); ++i)
+        if (i != m_selected)
+            draw(m_planes[i], false);
+    if (m_selected)
+        draw(m_planes[*m_selected], true); // on top of the others
     p.restore();
+}
+
+QColor PlaneLayer::selectionColor()
+{
+    return {0, 120, 255};
+}
+
+void PlaneLayer::setSelected(std::optional<std::size_t> index) noexcept
+{
+    m_selected = index && *index < m_planes.size() ? index : std::nullopt;
 }
 
 void PlaneLayer::setPlanes(std::vector<Plane> planes)
 {
     m_planes = std::move(planes);
+    m_selected.reset();
     // keep the laid-out labels still in use (most stay from one update to the next)
     QHash<QString, QStaticText> keep;
     for (const Plane &plane : m_planes)

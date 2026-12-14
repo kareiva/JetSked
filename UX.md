@@ -62,7 +62,14 @@ code; when a new rule is agreed, add it here.
 
 16. **Attribution is always visible**, bottom-right, drawn above every layer.
 17. **Click actions:** a click on the map sets the DX locator, Shift+click
-    sets mine; a click on a plane opens its details popup instead.
+    sets mine; a click on a plane tracks it and opens its details popup
+    instead. **One tracked plane, two places:** picking a plane on the map
+    or in the plane list tracks it in both (the list selects its row, the
+    map rings it) and the status bar shows its azimuth, elevation and
+    distance from my station. A second click on it, Esc (on the map or in
+    the list, once the details popup is closed), the status bar's Stop or
+    Planes ▸ Stop tracking stop it; a plane no longer reported is announced
+    as lost.
 18. **Planes are drawn as aircraft silhouettes pointing where they fly**
     (from their last two positions). Until a path is shown they are plain
     grey without labels (still clickable for their details); with a path

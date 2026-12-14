@@ -34,8 +34,8 @@ Usage policies checked on 2026-12-12. Sources are listed at the end.
    Each needs the user's own key, stored in the keyring (`AGENTS.md` §5). **No
    project-wide key is ever shipped.**
 7. **No pre-seeded tile cache.** Upstream's
-   `airscout.eu/downloads/ScoutBase/1/MapData/OpenStreetMaps/` cache violates
-   the current OSM policy, so drop it. For offline use, the user can point
+   `airscout.eu/downloads/ScoutBase/1/MapData/OpenStreetMaps/` cache does not
+   fit the current OSM tile usage policy, so drop it. For offline use, the user can point
    JetSked at their own tile server, or a vector or offline mode can be added
    later.
 8. **Configurable URL template:** the OSM policy recommends it, and it also

@@ -164,8 +164,8 @@ The stack is decided. Do not switch it without the maintainer's agreement.
   `jetsked.<module>`.
 - Never call `netsh`, the registry, `COM` or `DDE`. Never hard-code a `\` path
   separator. Always use `QDir`/`std::filesystem`.
-- Parse and format all numbers **with the C locale**. Upstream had many
-  locale bugs (decimal comma). The CSV export is the one exception: it can use
+- Parse and format all numbers **with the C locale**. Upstream's number
+  handling depended on the user's locale (decimal comma). The CSV export is the one exception: it can use
   the user's locale on request.
 - Every on-disk and on-wire timestamp is UTC.
 
@@ -273,14 +273,14 @@ bearing12 ± 90°, and against its track. Pick the minimum QRB, then score:
 
 - **100**: near the path (QRB ≤ maxdist) and `alt > min_H`.
 - **50**: near the path, but `min_H ≤ maxalt` and `AltDiff > −maxdelta`
-  (upstream writes `> maxdelta`, which never holds; deviation D29).
+  (upstream writes `> maxdelta`, which cannot hold there; deviation D29).
 - **75**: far from the path but heading into it, and it will be high enough.
 - **50**: far and heading in, but too low by no more than maxdelta.
 - **0**: otherwise.
 
 Also compute Eps1/Eps2, Theta1/Theta2, Squint, Angle, and the minutes to
-crossing. **Known upstream bug:** in the "far" branch, Squint uses `imin`
-instead of `i1` (deviation D5). Fix it, document the fix, and keep a
+crossing. **Known upstream issue:** in the "far" branch, Squint uses `imin`
+instead of `i1` (deviation D5). Correct it, document the change, and keep a
 test.
 
 **Elevation tiles (upstream; for reference only — JetSked uses its own `.jskt`
@@ -321,7 +321,7 @@ Country, Category, From, To, VSpeed, Ground. Mark a missing value with
 `std::optional` or NaN, never `double.MinValue`.
 
 **Validate reports.** Reject NaN, out-of-range coordinates and ground
-traffic. This was an upstream bug in 1.4.2.0.
+traffic. Upstream corrected this in 1.4.2.0.
 
 Feeds, in priority order: Dump1090/Readsb/tar1090 `aircraft.json` (local),
 BinCraft and PublicBinCraft (zstd), ADSBOne, ADSBSupport, OpenSky (OAuth2
@@ -421,8 +421,8 @@ unbuilt; see `docs/privacy.md`.
   - Use a worker `QThread`, or `QtConcurrent`, for each subsystem: feeds,
     elevation updater, station updater, propagation calc and tracking.
   - Communicate through signals and slots, or lock-free queues.
-  - Upstream deadlocked on this (1.4.4.2), so design cancellation in from
-    the start with `std::stop_token`.
+  - Upstream had to resolve a deadlock here (1.4.4.2), so design
+    cancellation in from the start with `std::stop_token`.
 - No global mutable singletons like upstream's `Properties.Settings.Default`.
   Pass a `Settings` object explicitly. Keep a typed settings struct with
   `load`/`save`.
@@ -446,9 +446,10 @@ unbuilt; see `docs/privacy.md`.
   capture it; never install or run Mono yourself. Store
   them in `tests/data/golden/*.json` and check them to ±1e-6 relative, or ±1 m for
   heights.
-- **Where JetSked fixes an upstream bug that changes a number**, the golden
-  test still checks the upstream value through a test-only switch that
-  reproduces the bug. A separate test checks JetSked's fixed value, with a
+- **Where JetSked corrects upstream behaviour in a way that changes a
+  number**, the golden test still checks the upstream value through a
+  test-only switch that reproduces the upstream behaviour. A separate test
+  checks JetSked's corrected value, with a
   comment pointing at the `docs/upstream-deviations.md` entry.
 - Test the UDP protocol with byte-exact frames, including the checksum.
   `WinTestSimulator` behaviour becomes a test fixture.
@@ -499,11 +500,11 @@ unbuilt; see `docs/privacy.md`.
 - When you port a function, cite its origin in a comment, for example
   `// port of ScoutBase.Core/Propagation.cs:EpsilonFromHeights`. Note any
   behavioural change and why.
-- Check `AirScout/VersionHistory.txt` for bugs fixed upstream. Do not
-  re-introduce them.
+- Check `AirScout/VersionHistory.txt` for issues upstream already
+  corrected. Do not re-introduce them.
 - Never create generated data (tiles, `.db3`, zips) or secrets in a path that
   `.gitignore` does not cover.
 - Never run state-changing git or `gh` commands (see "Git is human-only" at
   the top).
-- If an upstream behaviour is ambiguous or looks wrong, fix it, add a test, and
+- If an upstream behaviour is ambiguous or looks incorrect, correct it, add a test, and
   record it in `docs/upstream-deviations.md`.
