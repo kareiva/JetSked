@@ -15,6 +15,7 @@
 #include "jetsked/gui/first_run_wizard.h"
 #include "jetsked/gui/kst_chat_widget.h"
 #include "jetsked/gui/options_dialog.h"
+#include "jetsked/gui/rotator_controller.h"
 #include "jetsked/gui/secret_store.h"
 #include "jetsked/gui/slippy_map.h"
 #include "jetsked/gui/tab_action.h"
@@ -31,6 +32,7 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
+#include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QCursor>
@@ -118,6 +120,14 @@ MainWindow::MainWindow(QWidget *parent)
 
     buildUi();
     buildMenus();
+    // rotor tracking through rotctld, in its own thread; the tool bar box and
+    // the menu action are one switch (UX.md rule 3)
+    m_rotator = new gui::RotatorController(this);
+    m_rotator->applySettings(m_settings);
+    m_rotator->bind(m_rotor_box, m_rotor_action);
+    connect(m_rotator, &gui::RotatorController::message, this,
+            [this](const QString &text) { statusBar()->showMessage(text, 10'000); });
+    connect(m_tracking, &gui::PlaneTrackingController::updated, this, &MainWindow::updateRotatorPlane);
     loadFields();
 
     // ON4KST chat: the client in its own thread, the tab under the map
@@ -259,6 +269,9 @@ void MainWindow::buildUi()
         showPath();
     });
     bar->addWidget(show);
+    // rotor tracking: off at every start; the same switch as Planes ▸ Rotor tracking
+    m_rotor_box = new QCheckBox(tr("&Rotor tracking"), this);
+    bar->addWidget(m_rotor_box);
 
     // tracked plane, after Show path: direction and distance from my station,
     // and a Stop button. A tool bar shows or hides a widget through its action.
@@ -486,6 +499,10 @@ void MainWindow::buildMenus()
         planes->addAction(tr("Stop &tracking"), m_tracking, &gui::PlaneTrackingController::stop);
     m_stop_tracking->setEnabled(false);
     m_stop_tracking->setStatusTip(tr("Click a plane on the map or in the plane list to track it."));
+    planes->addSeparator();
+    m_rotor_action = planes->addAction(tr("Rotor trac&king"));
+    m_rotor_action->setCheckable(true);
+    planes->addAction(tr("Rotator settin&gs…"), this, [this] { showOptionsAt(OptionsPage::Hamlib); });
 
     auto *settings = menuBar()->addMenu(tr("&Settings"));
     settings->addAction(tr("&Options…"), this, &MainWindow::showOptions);
@@ -949,6 +966,7 @@ void MainWindow::showPath()
         m_have_paths = false;
         m_path_station.reset();
         updateTrackStation();
+        updateRotatorDx();
         m_path_layer->setPaths({});
         m_chart->clear();
         m_terrain_chart->clear();
@@ -968,6 +986,7 @@ void MainWindow::showPath()
     r.planes_max_alt_m = m_settings.planes_max_alt_m;
     r.terrain_profile = true;
     m_requested_my_loc = my_loc;
+    updateRotatorDx(); // at once; refined with the path's bearing when it arrives
     m_path_generation = m_path_controller->request(r);
     m_status_path->setText(tr("Calculating the path…"));
 }
@@ -1004,6 +1023,8 @@ void MainWindow::onPaths(const appcore::PathSet &set)
                          .color = QColor(200, 0, 0),
                          .width_px = 2.0,
                          .label = m_dx_call->text().trimmed().toUpper()});
+        // the bearing the status bar shows, between the stations as the path placed them
+        m_rotator->setDxBearing(v.bearing12_deg);
         const auto profile = profileOf(v, m_settings.planes_max_alt_m);
         const QString me = m_my_call->text().trimmed().toUpper();
         const QString dx = m_dx_call->text().trimmed().toUpper();
@@ -1095,9 +1116,29 @@ void MainWindow::onTrackingChanged(bool tracking)
     hidePlaneInfo(); // the details of a plane no longer tracked (a map click reopens them)
     if (tracking)
         return;
+    m_rotator->clearPlane(); // the antenna goes back to the DX station
     m_track_separator->setVisible(false);
     m_track_action->setVisible(false);
     m_status_track->clear();
+}
+
+void MainWindow::updateRotatorPlane()
+{
+    const auto &t = m_tracking->tracker().current();
+    if (!t || !t->look)
+        return; // my station is unknown: the antenna keeps its target
+    m_rotator->setPlane(t->plane.hex, t->look->azimuth_deg, t->look->elevation_deg);
+}
+
+void MainWindow::updateRotatorDx()
+{
+    const auto my = maidenhead::toLatLon(m_my_loc->text().trimmed().toStdString());
+    const auto dx = maidenhead::toLatLon(m_dx_loc->text().trimmed().toStdString());
+    if (!my || !dx || geo::distanceKm(*my, *dx) < 0.001) {
+        m_rotator->setDxBearing(std::nullopt);
+        return;
+    }
+    m_rotator->setDxBearing(geo::bearingDeg(*my, *dx));
 }
 
 void MainWindow::hidePlaneInfo()
@@ -1294,6 +1335,8 @@ void MainWindow::showOptionsAt(OptionsPage page, const QString &switch_on)
         dlg.showFeedsPage();
     else if (page == OptionsPage::Chat)
         dlg.showChatPage();
+    else if (page == OptionsPage::Hamlib)
+        dlg.showHamlibPage();
     if (dlg.exec() != QDialog::Accepted)
         return;
     const Settings before = m_settings;
@@ -1318,6 +1361,7 @@ void MainWindow::showOptionsAt(OptionsPage page, const QString &switch_on)
         m_settings.best_case_elevation != before.best_case_elevation)
         openElevation();
     applyMapProvider(m_settings.map_provider);
+    m_rotator->applySettings(m_settings);
     // the keyring write may not have finished yet: pass a new secret along
     restartFeeds(secrets.opensky_client_secret);
     updateChatStation();

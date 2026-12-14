@@ -19,6 +19,7 @@ QT_BEGIN_NAMESPACE
 class QCheckBox;
 class QComboBox;
 class QDialogButtonBox;
+class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
 class QSpinBox;
@@ -75,6 +76,16 @@ public:
     [[nodiscard]] QLineEdit *kstPasswordEdit() const noexcept { return m_kst_password; }
     [[nodiscard]] QComboBox *kstRoomCombo() const noexcept { return m_kst_room; }
 
+    /// Open the dialog on the Hamlib page (rotctld, rigctld).
+    void showHamlibPage();
+    [[nodiscard]] QLineEdit *rotatorHostEdit() const noexcept { return m_rot_host; }
+    [[nodiscard]] QSpinBox *rotatorPortBox() const noexcept { return m_rot_port; }
+    [[nodiscard]] QSpinBox *rotatorIntervalBox() const noexcept { return m_rot_interval; }
+    [[nodiscard]] QDoubleSpinBox *rotatorMinAngleBox() const noexcept { return m_rot_min_angle; }
+    [[nodiscard]] QCheckBox *rotatorElevationBox() const noexcept { return m_rot_elevation; }
+    [[nodiscard]] QLineEdit *rigHostEdit() const noexcept { return m_rig_host; }
+    [[nodiscard]] QSpinBox *rigPortBox() const noexcept { return m_rig_port; }
+
     void accept() override;
 
 private:
@@ -90,6 +101,7 @@ private:
     QWidget *mapPage();
     QWidget *feedsPage(const Settings &s);
     QWidget *chatPage(const Settings &s);
+    QWidget *hamlibPage(const Settings &s);
     QLineEdit *secretEdit(SecretField &field, QWidget *parent);
     void loadSecret(SecretField &field, const QString &key);
     void keyringTimedOut();
@@ -130,6 +142,14 @@ private:
     QLineEdit *m_kst_call = nullptr;
     QLineEdit *m_kst_password = nullptr;
     QComboBox *m_kst_room = nullptr;
+    QWidget *m_hamlib_page = nullptr;
+    QLineEdit *m_rot_host = nullptr;
+    QSpinBox *m_rot_port = nullptr;
+    QSpinBox *m_rot_interval = nullptr;
+    QDoubleSpinBox *m_rot_min_angle = nullptr;
+    QCheckBox *m_rot_elevation = nullptr;
+    QLineEdit *m_rig_host = nullptr;
+    QSpinBox *m_rig_port = nullptr;
     QLabel *m_error = nullptr;
     QLabel *m_keyring_status = nullptr;
     QTimer *m_keyring_timer = nullptr;
@@ -145,6 +165,8 @@ namespace settings_check {
 [[nodiscard]] bool isServerName(const QString &name);
 /// "localhost" or an IPv4/IPv6 address, as WebServer::start accepts.
 [[nodiscard]] bool isWebAddress(const QString &address);
+/// An IPv4/IPv6 address or a DNS host name (rotctld, rigctld).
+[[nodiscard]] bool isHost(const QString &host);
 } // namespace settings_check
 
 } // namespace jetsked::gui

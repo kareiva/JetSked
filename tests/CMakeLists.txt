@@ -5,7 +5,7 @@ include(Catch)
 
 # Shared test helpers: golden-file loader, temporary JetSked home.
 add_library(jetsked_testsupport STATIC support/golden.cpp support/golden.h support/mock_http_server.h
-    support/temp_home.h)
+    support/mock_rotctld.h support/temp_home.h)
 target_include_directories(jetsked_testsupport PUBLIC support)
 target_compile_definitions(jetsked_testsupport
     PUBLIC JETSKED_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
@@ -32,6 +32,7 @@ add_executable(jetsked_tests
     unit/test_plane_cache.cpp
     unit/test_plane_checker.cpp
     unit/test_plane_tracker.cpp
+    unit/test_rotator.cpp
     unit/test_position_db.cpp
     unit/test_readsb_feed.cpp
     unit/test_online_feeds.cpp

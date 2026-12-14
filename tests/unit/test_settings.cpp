@@ -187,3 +187,54 @@ TEST_CASE("station, map and plane settings round-trip and are validated", "[core
     }
     CHECK_FALSE(jetsked::Settings::load(file)->elevation_pending_area);
 }
+
+TEST_CASE("rotator and rig settings default to local hamlib daemons and are validated", "[core][settings]")
+{
+    const Settings d;
+    CHECK(d.rotator_host == u"127.0.0.1");
+    CHECK(d.rotator_port == 4533); // rotctld's default
+    CHECK(d.rotator_interval_s == 5);
+    CHECK(d.rotator_min_angle_deg == 5.0);
+    CHECK_FALSE(d.rotator_elevation);
+    CHECK(d.rig_host == u"127.0.0.1");
+    CHECK(d.rig_port == 4532); // rigctld's default
+
+    const QTemporaryDir tmp;
+    const QString file = tmp.filePath("jetsked.ini");
+    const auto load = [&](const char *ini) {
+        QFile f(file);
+        REQUIRE(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        f.write(ini);
+        f.close();
+        return Settings::load(file).value();
+    };
+    Settings s = load("[rotator]\nhost=shack-pi.local\nport=4600\ninterval_s=2\nmin_angle_deg=2.5\n"
+                      "elevation=true\n[rig]\nhost=::1\nport=4700\n");
+    CHECK(s.rotator_host == u"shack-pi.local");
+    CHECK(s.rotator_port == 4600);
+    CHECK(s.rotator_interval_s == 2);
+    CHECK(s.rotator_min_angle_deg == 2.5); // C locale, also under a decimal-comma locale
+    CHECK(s.rotator_elevation);
+    CHECK(s.rig_host == u"::1");
+    CHECK(s.rig_port == 4700);
+
+    s = load("[rotator]\nhost=\"a b\"\nport=0\ninterval_s=0\nmin_angle_deg=90\n[rig]\nhost=http://x/\n"
+             "port=70000\n");
+    CHECK(s.rotator_host == u"127.0.0.1");
+    CHECK(s.rotator_port == 4533);
+    CHECK(s.rotator_interval_s == 5);
+    CHECK(s.rotator_min_angle_deg == 5.0);
+    CHECK(s.rig_host == u"127.0.0.1");
+    CHECK(s.rig_port == 4532);
+
+    Settings custom;
+    custom.rotator_host = QStringLiteral("192.0.2.7");
+    custom.rotator_port = 4534;
+    custom.rotator_interval_s = 10;
+    custom.rotator_min_angle_deg = 0.5;
+    custom.rotator_elevation = true;
+    custom.rig_host = QStringLiteral("rig.example");
+    custom.rig_port = 4535;
+    REQUIRE(custom.save(file).has_value());
+    CHECK(Settings::load(file).value() == custom);
+}

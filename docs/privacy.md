@@ -106,11 +106,33 @@ map (`src/net/kst/`, `src/app/gui/chat/`).
   reconnects until the user disconnects, and after a rejected login it stays
   offline.
 - **No encryption.** ON4KST has no TLS, so the password and the messages
-  cross the network as plain text. Options ▸ Chat says so and advises a
-  password that is not used anywhere else. The password is kept in the
+  cross the network as plain text. The password field's tooltip in
+  Options ▸ Chat says so and advises a password that is not used anywhere
+  else. The password is kept in the
   desktop keyring (UX.md rule 6) and is never logged.
 - **Received data.** The room's user list (call, name, locator) and its
   messages are kept in memory only, for the session. Nothing is written to
   the station database or to disk.
 - **Protocol source.** ON4KST publishes no protocol document. The frame
   layouts follow the GPL-3.0 client KST4Contest (DO5AMF). No code was copied.
+
+## Hamlib rotctld and rigctld
+
+Added with rotor tracking (`src/cat/rotctld_client.cpp`,
+`src/app/gui/rotator/`).
+
+- **What is sent, and to whom.** To hamlib's `rotctld` at the address and
+  port in Options ▸ Hamlib (`[rotator]` in `jetsked.ini`; by default
+  `127.0.0.1:4533`, this computer): plain-TCP rotator commands, namely
+  the azimuth and elevation to turn to (`P <az> <el>`) and `q` when
+  closing. No call, locator or other personal data is sent.
+- **Rule 1.** JetSked connects only while the user has Rotor tracking
+  switched on (path tool bar or Planes menu). The switch is off at every
+  start. After a failure it reconnects, with growing pauses, until the
+  user switches it off.
+- **rigctld.** Its address and port (`[rig]`, by default `127.0.0.1:4532`)
+  are only stored for the coming Doppler correction; JetSked does not
+  connect to rigctld yet.
+- **No encryption.** rotctld and rigctld have no TLS or login. Options ▸
+  Hamlib accepts other machines (for example a Raspberry Pi in the shack);
+  anyone on that network path can see the antenna directions.

@@ -296,17 +296,20 @@ TEST_CASE("options dialog edits a copy of the settings", "[gui][dialogs]")
     {
         CHECK(d.openSkyRadiusBox()->value() == 250);
         CHECK(d.openSkyIntervalBox()->value() == 120);
-        const QColor normal = d.openSkyEstimateLabel()->palette().color(QPalette::WindowText);
-        CHECK(d.openSkyEstimateLabel()->text().contains(u"720 requests"));
-        CHECK(normal != QColor(Qt::darkRed));
+        // within the daily credits: the numbers are only in the tooltips, no
+        // text in the dialog (UX.md rule 22)
+        CHECK(d.openSkyIntervalBox()->toolTip().contains(u"720 requests"));
+        CHECK(d.openSkyRadiusBox()->toolTip().contains(u"720 requests"));
+        CHECK(d.openSkyEstimateLabel()->isHidden());
         // a big box asked for often: a warning, OK stays enabled (UX.md)
         d.openSkyRadiusBox()->setValue(1000);
         d.openSkyIntervalBox()->setValue(90);
+        CHECK(!d.openSkyEstimateLabel()->isHidden());
         CHECK(d.openSkyEstimateLabel()->text().contains(u"960 requests"));
         CHECK(d.openSkyEstimateLabel()->palette().color(QPalette::WindowText) == QColor(Qt::darkRed));
         CHECK(d.isInputValid());
         d.openSkyIntervalBox()->setValue(600);
-        CHECK(d.openSkyEstimateLabel()->palette().color(QPalette::WindowText) == normal);
+        CHECK(d.openSkyEstimateLabel()->isHidden());
         d.openSkyRadiusBox()->setValue(20); // clamped by the spin box
         const Settings f = d.settings();
         CHECK(f.opensky_radius_km == 50);

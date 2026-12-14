@@ -120,6 +120,26 @@ struct Settings {
     int kst_category = 2;
     quint16 kst_port = 23001;
 
+    // (fields ordered to keep the struct free of padding)
+    /// [rotator] port / host: hamlib rotctld, used for rotor tracking (the
+    /// path tool bar's switch). Connected only while rotor tracking is on.
+    quint16 rotator_port = 4533; ///< rotctld's default
+    QString rotator_host = QStringLiteral("127.0.0.1");
+    /// [rotator] min_angle_deg: a new position is sent only when it differs
+    /// from the last one sent by at least this much (0–45°).
+    double rotator_min_angle_deg = 5.0;
+    /// [rotator] interval_s: a tracked plane's position is sent at most this
+    /// often (1–60 s). Selections (a new DX station or plane) go at once.
+    int rotator_interval_s = 5;
+    /// [rotator] elevation: the rotator turns in elevation too (a tracked
+    /// plane's elevation is sent); off: the elevation sent is always 0.
+    bool rotator_elevation = false;
+
+    /// [rig] port / host: hamlib rigctld, for the Doppler correction (not
+    /// used yet).
+    quint16 rig_port = 4532; ///< rigctld's default
+    QString rig_host = QStringLiteral("127.0.0.1");
+
     /// Reads `file`. A missing file yields defaults. Fails on unreadable files
     /// or a newer, unknown schema version.
     [[nodiscard]] static Result<Settings> load(const QString &file);

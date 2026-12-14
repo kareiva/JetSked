@@ -13,12 +13,14 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHostAddress>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QScrollArea>
 #include <QSpinBox>
 #include <QTabWidget>
@@ -61,9 +63,28 @@ bool isWebAddress(const QString &address)
     return a.setAddress(text);
 }
 
+bool isHost(const QString &host)
+{
+    const QString text = host.trimmed();
+    if (QHostAddress a; a.setAddress(text))
+        return true;
+    // a DNS name: labels of letters, digits and inner hyphens
+    static const QRegularExpression name(
+        QStringLiteral(R"(^(?=.{1,253}\.?$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)"
+                       R"((?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?$)"));
+    return name.match(text).hasMatch();
+}
+
 } // namespace settings_check
 
 namespace {
+
+/// The address in an address field; empty means this computer.
+QString hostOrLocal(const QLineEdit *edit)
+{
+    const QString text = edit->text().trimmed();
+    return text.isEmpty() ? QStringLiteral("127.0.0.1") : text;
+}
 
 /// How long a secret field waits for the keyring before it unlocks anyway.
 constexpr std::chrono::seconds kKeyringTimeout{10};
@@ -114,6 +135,8 @@ OptionsDialog::OptionsDialog(const Settings &settings, SecretStore &secrets, QWi
     m_tabs->addTab(m_feeds_page, tr("&Plane Feeds"));
     m_chat_page = scrollable(chatPage(settings), m_tabs);
     m_tabs->addTab(m_chat_page, tr("&Chat"));
+    m_hamlib_page = scrollable(hamlibPage(settings), m_tabs);
+    m_tabs->addTab(m_hamlib_page, tr("Ham&lib"));
     layout->addWidget(m_tabs, 1);
 
     m_keyring_status = new QLabel(this);
@@ -133,7 +156,8 @@ OptionsDialog::OptionsDialog(const Settings &settings, SecretStore &secrets, QWi
     connect(m_buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(m_buttons);
 
-    for (const QLineEdit *e : {m_mirror, m_server_name, m_web_address, m_receiver_url, m_os_id, m_kst_call})
+    for (const QLineEdit *e : {m_mirror, m_server_name, m_web_address, m_receiver_url, m_os_id, m_kst_call,
+                               m_rot_host, m_rig_host})
         connect(e, &QLineEdit::textChanged, this, &OptionsDialog::updateState);
     for (const QCheckBox *b : {m_use_receiver, m_use_adsblol, m_use_opensky})
         connect(b, &QCheckBox::toggled, this, &OptionsDialog::updateState);
@@ -164,15 +188,13 @@ QWidget *OptionsDialog::elevationPage(const Settings &s)
     m_model->addItem(tr("Copernicus GLO-90 (about 90 m)"), QStringLiteral("glo90"));
     m_model->addItem(tr("Copernicus GLO-30 (about 30 m)"), QStringLiteral("glo30"));
     m_model->setCurrentIndex(std::max(0, m_model->findData(s.elevation_model)));
+    m_model->setToolTip(tr("Finer models give better paths and horizons but need more disk space and "
+                           "longer downloads."));
     form->addRow(tr("Elevation &model:"), m_model);
-    form->addRow(note(tr("Finer models give better paths and horizons but need more disk space and "
-                         "longer downloads."),
-                      page));
     m_mirror = new QLineEdit(s.elevation_mirror_url, page);
+    m_mirror->setToolTip(tr("The JetSked elevation mirror. Change it only for your own copy of the "
+                            "tiles; it must be an https address."));
     form->addRow(tr("Download &mirror:"), m_mirror);
-    form->addRow(note(tr("The JetSked elevation mirror. Change it only for your own copy of the tiles; "
-                         "it must be an https address."),
-                      page));
     m_best_case = new QCheckBox(tr("Place stations known only by locator on the &highest point of their "
                                    "6-character square"),
                                 page);
@@ -190,15 +212,16 @@ QWidget *OptionsDialog::serverPage(const Settings &s)
     form->addRow(tr("Server &name:"), m_server_name);
     m_udp_port = portBox(s.server_udp_port, page);
     form->addRow(tr("Win-Test &UDP port:"), m_udp_port);
-    form->addRow(
-        note(tr("The name and port other programs (Win-Test, loggers) use to talk to JetSked."), page));
+    const QString udp_tip =
+        tr("The name and port other programs (Win-Test, loggers) use to talk to JetSked.");
+    m_server_name->setToolTip(udp_tip);
+    m_udp_port->setToolTip(udp_tip);
     m_web_address = new QLineEdit(s.web_address, page);
     form->addRow(tr("Web server &address:"), m_web_address);
     m_web_port = portBox(s.web_port, page);
     form->addRow(tr("Web server &port:"), m_web_port);
-    form->addRow(note(tr("127.0.0.1 makes the web server reachable from this computer only. "
-                         "0.0.0.0 opens it to your network."),
-                      page));
+    m_web_address->setToolTip(tr("127.0.0.1 makes the web server reachable from this computer only. "
+                                 "0.0.0.0 opens it to your network."));
     return page;
 }
 
@@ -207,10 +230,9 @@ QWidget *OptionsDialog::mapPage()
     auto *page = new QWidget(this);
     auto *form = new QFormLayout(page);
     m_tf_key = secretEdit(m_tf, page);
+    m_tf_key->setToolTip(tr("Thunderforest maps need your own API key from thunderforest.com. "
+                            "It is kept in the desktop keyring, not in the settings file."));
     form->addRow(tr("&Thunderforest API key:"), m_tf_key);
-    form->addRow(note(tr("Thunderforest maps need your own API key from thunderforest.com. "
-                         "It is kept in the desktop keyring, not in the settings file."),
-                      page));
     return page;
 }
 
@@ -220,9 +242,6 @@ QWidget *OptionsDialog::feedsPage(const Settings &s)
     // feeds are combined.
     auto *page = new QWidget(this);
     auto *layout = new QVBoxLayout(page);
-    layout->addWidget(note(tr("Switch feeds on and off here or in the Planes menu. The planes of all "
-                              "switched-on feeds are shown together."),
-                           page));
 
     auto *receiver = new QGroupBox(tr("Own receiver (readsb, dump1090, tar1090)"), page);
     auto *rform = new QFormLayout(receiver);
@@ -240,10 +259,9 @@ QWidget *OptionsDialog::feedsPage(const Settings &s)
     auto *lform = new QFormLayout(lol);
     m_use_adsblol = new QCheckBox(tr("U&se"), lol);
     m_use_adsblol->setChecked(s.feeds_enabled.contains(u"adsblol"));
+    m_use_adsblol->setToolTip(tr("Community network, data under ODbL 1.0. No account needed; JetSked "
+                                 "asks for the planes around your station every 3 minutes."));
     lform->addRow(m_use_adsblol);
-    lform->addRow(note(tr("Community network, data under ODbL 1.0. No account needed; JetSked asks for the "
-                          "planes around your station every 3 minutes."),
-                       lol));
     layout->addWidget(lol);
 
     auto *os = new QGroupBox(QStringLiteral("OpenSky"), page);
@@ -269,10 +287,8 @@ QWidget *OptionsDialog::feedsPage(const Settings &s)
     oform->addRow(tr("As&k every [s]:"), m_os_interval);
     m_os_estimate = note(QString(), os);
     oform->addRow(m_os_estimate);
-    oform->addRow(note(tr("An API client from your OpenSky account page (non-profit use only). The secret "
-                          "is kept in the desktop keyring, not in the settings file. A smaller radius "
-                          "costs fewer credits per request; a longer interval needs fewer requests."),
-                       os));
+    m_os_id->setToolTip(tr("An API client from your OpenSky account page (non-profit use only)."));
+    m_os_secret->setToolTip(tr("Kept in the desktop keyring, not in the settings file."));
     layout->addWidget(os);
     layout->addStretch(1);
     return page;
@@ -287,30 +303,81 @@ QWidget *OptionsDialog::chatPage(const Settings &s)
 {
     auto *page = new QWidget(this);
     auto *form = new QFormLayout(page);
-    form->addRow(
-        note(tr("The ON4KST chat for VHF and up. JetSked connects only when you press Connect on the "
-                "Chat tab under the map, and stays connected until you disconnect."),
-             page));
     m_kst_call = new QLineEdit(s.kst_call, page);
     m_kst_call->setPlaceholderText(s.my_call.isEmpty() ? tr("my call") : s.my_call);
+    m_kst_call->setToolTip(tr("Register the call and password at on4kst.org. JetSked connects only when "
+                              "you press Connect on the chat tab under the map."));
     form->addRow(tr("ON4KST &call:"), m_kst_call);
     m_kst_password = secretEdit(m_kst, page);
+    m_kst_password->setToolTip(tr("Kept in the desktop keyring. ON4KST does not encrypt the connection: "
+                                  "the password and your messages cross the network as plain text, so do "
+                                  "not use a password you use elsewhere."));
     form->addRow(tr("ON4KST pass&word:"), m_kst_password);
     m_kst_room = new QComboBox(page);
     for (int c = net::kst::kMinCategory; c <= net::kst::kMaxCategory; ++c)
         m_kst_room->addItem(net::kst::categoryName(c), c);
     m_kst_room->setCurrentIndex(std::max(0, m_kst_room->findData(s.kst_category)));
     form->addRow(tr("Chat &room:"), m_kst_room);
-    form->addRow(note(tr("Register the call and password at on4kst.org. The password is kept in the desktop "
-                         "keyring. ON4KST does not encrypt the connection: the password and your messages "
-                         "cross the network as plain text, so do not use a password you use elsewhere."),
-                      page));
     return page;
 }
 
 void OptionsDialog::showChatPage()
 {
     m_tabs->setCurrentWidget(m_chat_page);
+}
+
+QWidget *OptionsDialog::hamlibPage(const Settings &s)
+{
+    // mnemonics apart from the tabs' (E, S, M, P, C, L)
+    auto *page = new QWidget(this);
+    auto *layout = new QVBoxLayout(page);
+
+    auto *rot = new QGroupBox(tr("Rotator (rotctld)"), page);
+    auto *rform = new QFormLayout(rot);
+    m_rot_host = new QLineEdit(s.rotator_host, rot);
+    m_rot_host->setPlaceholderText(QStringLiteral("127.0.0.1"));
+    m_rot_host->setToolTip(tr("The hamlib rotctld you start yourself, for example \"rotctld -m <model> "
+                              "-r /dev/ttyUSB0\". JetSked connects only while Rotor tracking is on."));
+    rform->addRow(tr("&Address:"), m_rot_host);
+    m_rot_port = portBox(s.rotator_port, rot);
+    rform->addRow(tr("Por&t:"), m_rot_port);
+    m_rot_interval = new QSpinBox(rot);
+    m_rot_interval->setRange(1, 60);
+    m_rot_interval->setSuffix(tr(" s"));
+    m_rot_interval->setValue(s.rotator_interval_s);
+    rform->addRow(tr("&Update a tracked plane every:"), m_rot_interval);
+    m_rot_min_angle = new QDoubleSpinBox(rot);
+    m_rot_min_angle->setRange(0.0, 45.0);
+    m_rot_min_angle->setDecimals(1);
+    m_rot_min_angle->setSingleStep(0.5);
+    m_rot_min_angle->setSuffix(QStringLiteral("°"));
+    m_rot_min_angle->setValue(s.rotator_min_angle_deg);
+    m_rot_min_angle->setToolTip(tr("A new direction is sent only when it differs from the last one by at "
+                                   "least this much."));
+    rform->addRow(tr("Mi&nimum turn:"), m_rot_min_angle);
+    m_rot_elevation = new QCheckBox(tr("The rotator turns in ele&vation too"), rot);
+    m_rot_elevation->setChecked(s.rotator_elevation);
+    m_rot_elevation->setToolTip(tr("Without it, 0° is sent as the elevation."));
+    rform->addRow(m_rot_elevation);
+    layout->addWidget(rot);
+
+    auto *rig = new QGroupBox(tr("Radio (rigctld)"), page);
+    auto *gform = new QFormLayout(rig);
+    m_rig_host = new QLineEdit(s.rig_host, rig);
+    m_rig_host->setPlaceholderText(QStringLiteral("127.0.0.1"));
+    m_rig_host->setToolTip(tr("For the Doppler correction of a later JetSked version. JetSked does not "
+                              "connect to rigctld yet."));
+    gform->addRow(tr("Add&ress:"), m_rig_host);
+    m_rig_port = portBox(s.rig_port, rig);
+    gform->addRow(tr("P&ort:"), m_rig_port);
+    layout->addWidget(rig);
+    layout->addStretch(1);
+    return page;
+}
+
+void OptionsDialog::showHamlibPage()
+{
+    m_tabs->setCurrentWidget(m_hamlib_page);
 }
 
 QLineEdit *OptionsDialog::secretEdit(SecretField &field, QWidget *parent)
@@ -391,6 +458,13 @@ Settings OptionsDialog::settings() const
         s.feeds_enabled.push_back(QStringLiteral("opensky"));
     s.kst_call = m_kst_call->text().trimmed().toUpper();
     s.kst_category = m_kst_room->currentData().toInt();
+    s.rotator_host = hostOrLocal(m_rot_host);
+    s.rotator_port = static_cast<quint16>(m_rot_port->value());
+    s.rotator_interval_s = m_rot_interval->value();
+    s.rotator_min_angle_deg = m_rot_min_angle->value();
+    s.rotator_elevation = m_rot_elevation->isChecked();
+    s.rig_host = hostOrLocal(m_rig_host);
+    s.rig_port = static_cast<quint16>(m_rig_port->value());
     return s;
 }
 
@@ -420,6 +494,10 @@ std::optional<QString> OptionsDialog::inputError() const
     if (const QString call = m_kst_call->text().trimmed();
         !call.isEmpty() && !callsign::isValid(call.toStdString()))
         return tr("The ON4KST call is not a valid call.");
+    if (!settings_check::isHost(hostOrLocal(m_rot_host)))
+        return tr("The rotctld address must be an IP address or a host name.");
+    if (!settings_check::isHost(hostOrLocal(m_rig_host)))
+        return tr("The rigctld address must be an IP address or a host name.");
     return std::nullopt;
 }
 
@@ -446,28 +524,28 @@ void OptionsDialog::updateOpenSkyEstimate()
 {
     const auto e = planefeeds::openSkyDailyEstimate(elevation::boxAround(m_os_centre, m_os_radius->value()),
                                                     std::chrono::seconds{m_os_interval->value()});
-    QString text = tr("Box of %1 square degrees: %2 credits per request, %3 requests and %4 credits a day "
-                      "(an OpenSky account has %5).")
-                       .arg(e.area_sq_deg, 0, 'f', 0)
-                       .arg(e.credits_per_request)
-                       .arg(e.requests_per_day)
-                       .arg(e.credits_per_day)
-                       .arg(planefeeds::kOpenSkyDailyCredits);
-    if (e.over_quota) {
-        text += u' ';
-        text +=
-            tr("That is more than your daily credits: OpenSky will stop answering for the rest of the day. "
-               "Choose a smaller radius or a longer interval.");
-    } else if (e.near_quota) {
-        text += u' ';
-        text += tr("That is close to your daily credits: restarts and other use of the same account may use "
-                   "them up. Choose a smaller radius or a longer interval.");
-    }
-    m_os_estimate->setText(text);
+    const QString estimate = tr("Box of %1 square degrees: %2 credits per request, %3 requests and %4 "
+                                "credits a day (an OpenSky account has %5).")
+                                 .arg(e.area_sq_deg, 0, 'f', 0)
+                                 .arg(e.credits_per_request)
+                                 .arg(e.requests_per_day)
+                                 .arg(e.credits_per_day)
+                                 .arg(planefeeds::kOpenSkyDailyCredits);
+    // the numbers are in the tooltips; the dialog shows text only as a warning
+    m_os_radius->setToolTip(tr("A smaller radius costs fewer credits per request.") + u'\n' + estimate);
+    m_os_interval->setToolTip(tr("A longer interval needs fewer requests.") + u'\n' + estimate);
+    QString warning;
+    if (e.over_quota)
+        warning = tr("That is more than your daily credits: OpenSky will stop answering for the rest of the "
+                     "day. Choose a smaller radius or a longer interval.");
+    else if (e.near_quota)
+        warning = tr("That is close to your daily credits: restarts and other use of the same account may "
+                     "use them up. Choose a smaller radius or a longer interval.");
+    m_os_estimate->setText(warning.isEmpty() ? QString() : estimate + u' ' + warning);
+    m_os_estimate->setVisible(!warning.isEmpty());
     // a warning, not an error: it does not block OK (UX.md rule 2)
     QPalette pal = palette();
-    if (e.near_quota)
-        pal.setColor(QPalette::WindowText, Qt::darkRed);
+    pal.setColor(QPalette::WindowText, Qt::darkRed);
     m_os_estimate->setPalette(pal);
 }
 

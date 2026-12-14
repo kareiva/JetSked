@@ -51,6 +51,13 @@ constexpr QLatin1StringView kChatCallKey{"chat/kst_call"};
 constexpr QLatin1StringView kChatCategoryKey{"chat/kst_category"};
 constexpr QLatin1StringView kChatHostKey{"chat/kst_host"};
 constexpr QLatin1StringView kChatPortKey{"chat/kst_port"};
+constexpr QLatin1StringView kRotatorHostKey{"rotator/host"};
+constexpr QLatin1StringView kRotatorPortKey{"rotator/port"};
+constexpr QLatin1StringView kRotatorIntervalKey{"rotator/interval_s"};
+constexpr QLatin1StringView kRotatorMinAngleKey{"rotator/min_angle_deg"};
+constexpr QLatin1StringView kRotatorElevationKey{"rotator/elevation"};
+constexpr QLatin1StringView kRigHostKey{"rig/host"};
+constexpr QLatin1StringView kRigPortKey{"rig/port"};
 
 /// "south,west,north,east" in the C locale, or nothing if malformed.
 std::optional<geo::GeoRect> areaFrom(const QString &text)
@@ -169,6 +176,23 @@ std::optional<QString> normalizedMirror(const QString &text)
     return url.toString();
 }
 
+/// A host name or address as typed: not empty, no spaces or slashes
+/// (resolved when connecting; core has no QtNetwork).
+bool isHost(const QString &h)
+{
+    return !h.isEmpty() && !h.contains(u' ') && !h.contains(u'/');
+}
+
+/// The host from \p key, or \p fallback (with a warning) if invalid.
+QString hostOr(const QSettings &ini, QLatin1StringView key, const QString &fallback)
+{
+    QString h = ini.value(key, fallback).toString().trimmed();
+    if (isHost(h))
+        return h;
+    qCWarning(jetsked_core).noquote() << "ignoring invalid" << key << h;
+    return fallback;
+}
+
 bool isKnownModel(const QString &m)
 {
     return m == u"globe" || m == u"glo90" || m == u"glo30";
@@ -271,6 +295,18 @@ Result<Settings> Settings::load(const QString &file)
     else
         qCWarning(jetsked_core).noquote() << "ignoring invalid ON4KST host" << host;
     s.kst_port = port(ini, kChatPortKey, s.kst_port);
+
+    s.rotator_host = hostOr(ini, kRotatorHostKey, s.rotator_host);
+    s.rotator_port = port(ini, kRotatorPortKey, s.rotator_port);
+    const int rot_interval = ini.value(kRotatorIntervalKey, s.rotator_interval_s).toInt(&ok);
+    if (ok && rot_interval >= 1 && rot_interval <= 60)
+        s.rotator_interval_s = rot_interval;
+    const double min_angle = ini.value(kRotatorMinAngleKey, s.rotator_min_angle_deg).toDouble(&ok);
+    if (ok && min_angle >= 0.0 && min_angle <= 45.0)
+        s.rotator_min_angle_deg = min_angle;
+    s.rotator_elevation = ini.value(kRotatorElevationKey, s.rotator_elevation).toBool();
+    s.rig_host = hostOr(ini, kRigHostKey, s.rig_host);
+    s.rig_port = port(ini, kRigPortKey, s.rig_port);
     return s;
 }
 
@@ -317,6 +353,13 @@ Result<void> Settings::save(const QString &file) const
     ini.setValue(kChatCategoryKey, kst_category);
     ini.setValue(kChatHostKey, kst_host);
     ini.setValue(kChatPortKey, kst_port);
+    ini.setValue(kRotatorHostKey, rotator_host);
+    ini.setValue(kRotatorPortKey, rotator_port);
+    ini.setValue(kRotatorIntervalKey, rotator_interval_s);
+    ini.setValue(kRotatorMinAngleKey, rotator_min_angle_deg);
+    ini.setValue(kRotatorElevationKey, rotator_elevation);
+    ini.setValue(kRigHostKey, rig_host);
+    ini.setValue(kRigPortKey, rig_port);
     ini.sync();
     if (ini.status() != QSettings::NoError)
         return fail(QStringLiteral("cannot write settings file %1").arg(file));

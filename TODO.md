@@ -174,10 +174,13 @@ Exit: tracking a plane drives `rotctld` and the UDP broadcasts; the hamlib
 dummy rig receives the corrected frequency in tests.
 
 - [ ] `cat/rig`: hamlib/`rigctld` wrapper in a worker; tests use the dummy model.
+      The rigctld address and port are already in Settings (`[rig]`) and on
+      the Options ▸ Hamlib tab; nothing connects to them yet.
 - [ ] `DopplerTracker`, from `AirScout.CAT` and `MapDlg.cs` (~8060–8180),
       including RIT/split reset on exit.
-- [ ] `cat/rotator`: GS-232A AZ and AZ/EL over QtSerialPort, plus `rotctld`.
-      Test over a pty loopback.
+- [ ] `cat/rotator`: GS-232A AZ and AZ/EL over QtSerialPort, driven by the
+      existing `cat::RotatorPolicy` (rotctld output is done:
+      `cat::RotctldClient`, `gui::RotatorController`). Test over a pty loopback.
 - [ ] UDP tracking broadcasts (Win-Test and AirScout styles), byte-exact tests.
 - [ ] Tracking file outputs (native and WSJT).
 

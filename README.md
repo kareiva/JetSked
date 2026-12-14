@@ -21,9 +21,9 @@ new.
 JetSked is young (version 0.1.x) but already useful on the air. It has the
 map with Maidenhead locators, the path and its elevation profile, live planes
 from your own receiver or online feeds, scoring, a DX history, and the
-ON4KST chat. Antenna and radio control (rotators, Doppler correction over
-hamlib) and a few of AirScout's extras (history replay, watch-list mode) are
-still missing. [`TODO.md`](TODO.md) has the full list.
+ON4KST chat, and rotor tracking through hamlib `rotctld`. Radio control
+(Doppler correction over hamlib), serial GS-232 rotators and a few of
+AirScout's extras (history replay, watch-list mode) are still missing. [`TODO.md`](TODO.md) has the full list.
 
 It runs on Fedora 44 or newer and Debian 13 (trixie). Other distributions may
 work with the standalone build, but we don't test them.
@@ -70,7 +70,7 @@ being packaged there matters to us more than the language does.
    feeds (your own readsb/dump1090, adsb.lol, OpenSky), with the ON4KST chat
    built in. Where AirScout's results looked incorrect or incomplete, we corrected
    them: locale-dependent number parsing, rounding, indexing, and the squint
-   angle in the plane scoring among them. Every change from AirScout's behaviour (45 so far) is written
+   angle in the plane scoring among them. Every change from AirScout's behaviour (46 so far) is written
    down with its reason in
    [`docs/upstream-deviations.md`](docs/upstream-deviations.md).
 

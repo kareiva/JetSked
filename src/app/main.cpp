@@ -15,10 +15,14 @@
 
 int main(int argc, char *argv[])
 {
-    const QApplication app(argc, argv);
+    // Before the QApplication exists: Qt registers the app ID with the desktop
+    // portal while it starts up. Set afterwards, the registration comes after
+    // Qt's first portal calls and the portal refuses it ("Connection already
+    // associated with an application ID").
     QApplication::setApplicationName(QStringLiteral("JetSked"));
     QApplication::setApplicationVersion(QString::fromLatin1(jetsked::kVersionFull));
     QApplication::setDesktopFileName(QString::fromLatin1(jetsked::kApplicationId));
+    const QApplication app(argc, argv);
     // the installed theme icon, else the copy built into the binary
     QIcon fallback;
     for (const char *size : {"32x32", "64x64", "256x256"})

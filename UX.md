@@ -87,3 +87,20 @@ code; when a new rule is agreed, add it here.
     every state, not only on hover. Flat (auto-raise) tool buttons, plain
     clickable text and link-styled buttons are not used for actions; this
     includes buttons in the tool bar and the status bar.
+
+## Rotator
+
+21. **Rotor tracking points at what the user looks at.** One switch ("Rotor
+    tracking", path tool bar and Planes menu, rule 3), off at every start:
+    turning an antenna is never done unasked. While on, the antenna points
+    at the tracked plane while one is tracked, else at the DX station of
+    the shown path; when plane tracking stops it goes back to the DX
+    station. A connection problem is reported once in the status bar; the
+    switch turns red and its tooltip says why.
+
+## Dialogs
+
+22. **No description blocks in dialogs.** A dialog shows inputs, check
+    boxes and radio buttons with their labels, and nothing else. What a
+    field means goes in its tooltip. Text appears only to say what is
+    missing or invalid (rules 1 and 2) or to warn, and only while it applies.

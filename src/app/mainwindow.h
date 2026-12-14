@@ -33,6 +33,7 @@
 #include <vector>
 
 class QActionGroup;
+class QCheckBox;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -54,6 +55,7 @@ namespace jetsked::gui {
 class ElevationChart;
 class KeychainSecretStore;
 class KstChatWidget;
+class RotatorController;
 class SlippyMapWidget;
 } // namespace jetsked::gui
 
@@ -105,7 +107,7 @@ private:
     void mergeFeeds();
     void updateFeedStatus();
     void syncFeedActions();
-    enum class OptionsPage : std::uint8_t { General, Feeds, Chat };
+    enum class OptionsPage : std::uint8_t { General, Feeds, Chat, Hamlib };
     void showOptionsAt(OptionsPage page, const QString &switch_on = {});
 
     /// ON4KST chat: connect with the login from Options and the keyring;
@@ -146,6 +148,11 @@ private:
     /// The tracking read-out in the status bar.
     void showTrackValues();
     void onTrackingChanged(bool tracking);
+    /// Rotor tracking: the tracked plane's look (new plane, or its new position).
+    void updateRotatorPlane();
+    /// Rotor tracking: the bearing from my locator to the DX locator (their
+    /// centres), or none if either is invalid.
+    void updateRotatorDx();
     void downloadVisibleArea();
     void showOptions();
     void runWizard();
@@ -181,6 +188,9 @@ private:
     QAction *m_track_separator = nullptr; ///< separator before it
     QLabel *m_status_track = nullptr;
     QAction *m_stop_tracking = nullptr; ///< Planes ▸ Stop tracking
+    QCheckBox *m_rotor_box = nullptr;   ///< "Rotor tracking" in the path tool bar
+    QAction *m_rotor_action = nullptr;  ///< Planes ▸ Rotor tracking, the same switch
+    gui::RotatorController *m_rotator = nullptr;
     gui::PlaneTrackingController *m_tracking = nullptr;
     /// My station as the shown path resolved it (ground elevation + antenna,
     /// effective radius), for the locator and band it was calculated for.

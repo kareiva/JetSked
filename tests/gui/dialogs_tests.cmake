@@ -7,4 +7,5 @@ target_sources(jetsked_gui_tests PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/unit/test_dialogs.cpp
     ${CMAKE_CURRENT_LIST_DIR}/unit/test_elevation_chart.cpp
     ${CMAKE_CURRENT_LIST_DIR}/unit/test_first_run_wizard.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/unit/test_kst_chat_widget.cpp)
+    ${CMAKE_CURRENT_LIST_DIR}/unit/test_kst_chat_widget.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/unit/test_rotator_gui.cpp)

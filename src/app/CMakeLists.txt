@@ -12,13 +12,14 @@ file(GLOB_RECURSE _jetsked_gui_headers CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 target_sources(jetsked_gui PRIVATE ${_jetsked_gui_headers})
 target_link_libraries(jetsked_gui
     PUBLIC JetSked::core JetSked::elevation JetSked::stations JetSked::propagation JetSked::aircraft
-           JetSked::planefeeds JetSked::net JetSked::maps JetSked::appcore
+           JetSked::planefeeds JetSked::net JetSked::cat JetSked::maps JetSked::appcore
            Qt6::Widgets Qt6::Charts Qt6Keychain::Qt6Keychain
     PRIVATE jetsked_compile_options)
 include(${CMAKE_CURRENT_SOURCE_DIR}/gui/map/sources.cmake)     # slippy map (Stage 8)
 include(${CMAKE_CURRENT_SOURCE_DIR}/gui/charts/sources.cmake)  # elevation chart (Stage 9)
 include(${CMAKE_CURRENT_SOURCE_DIR}/gui/dialogs/sources.cmake) # dialogs and wizard (Stage 9)
 include(${CMAKE_CURRENT_SOURCE_DIR}/gui/chat/sources.cmake)    # ON4KST chat tab
+include(${CMAKE_CURRENT_SOURCE_DIR}/gui/rotator/sources.cmake) # rotor tracking (rotctld)
 
 jetsked_add_executable(jetsked
     SOURCES main.cpp mainwindow.cpp mainwindow.h
