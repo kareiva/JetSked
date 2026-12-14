@@ -99,5 +99,5 @@ plugins bundled. That is why they need glibc 2.41 or newer.
 
 ### COPR
 
-Publishing the RPM through Fedora COPR is planned; [`COPR.md`](COPR.md)
-describes what is needed and the release steps.
+The Fedora RPMs are also built in the COPR project `kareiva/jetsked`;
+[`COPR.md`](COPR.md) has the steps for each release.

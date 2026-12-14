@@ -209,8 +209,17 @@ Independent items:
 - [ ] **(human)** Create the release signing key and add the repository
       secrets `JETSKED_GPG_PRIVATE_KEY` and `JETSKED_GPG_PASSPHRASE`; tag
       builds fail without them.
-- [ ] **(human)** Choose where packages are published: a Fedora COPR, a Debian
-      repository and/or Flathub.
+- [ ] **(human)** Choose where the other packages are published: a Debian
+      repository and/or Flathub. (Fedora uses COPR, see `COPR.md`.)
+- [ ] `release.yml`: build the Fedora RPM through `packaging/rpm/make-srpm.sh`
+      (with `JETSKED_TAG`) and `rpmbuild --rebuild`, so the `.src.rpm` attached
+      to GitHub releases carries its version and can be rebuilt (today it
+      rebuilds as `0.0.0`). Add `zlib-ng-compat-devel` to its `dnf install`
+      line and to `CONTRIBUTING.md`.
+- [ ] `jetsked.spec`: let `Source0` point at the pre-release tag
+      (`v%{version}%{?prerelease:-%{prerelease}}`), and replace the
+      `%(date)` changelog entry with a fixed one written by `make-srpm.sh`
+      (the tag's date), so rebuilds are reproducible.
 
 ---
 

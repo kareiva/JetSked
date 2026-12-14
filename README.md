@@ -75,6 +75,22 @@ being packaged there matters to us more than the language does.
 
 ## Installing
 
+### Fedora
+
+On Fedora 44 or newer (x86_64 or aarch64), install from the
+[COPR repository](https://copr.fedorainfracloud.org/coprs/kareiva/jetsked/):
+
+```sh
+sudo dnf copr enable kareiva/jetsked
+sudo dnf install jetsked
+```
+
+Updates then arrive with the rest of your system. These packages are signed
+with the COPR project's own key, which dnf asks you to accept on the first
+install; the release key below is for the files on GitHub.
+
+### Release downloads
+
 Every [release](https://github.com/kareiva/JetSked/releases) has:
 
 - `jetsked-X.Y.Z-1.fc44.x86_64.rpm` for Fedora,
