@@ -15,6 +15,19 @@ the source RPM, then builds it in every chroot **without network**. COPR signs
 the RPMs with its own project key; the GitHub release RPMs are signed with
 `RPM-GPG-KEY-jetsked` instead.
 
+**Automatic since the `COPR_CONFIG` secret exists:** pushing a final tag
+`vX.Y.Z` runs `.github/workflows/release.yml`; once its Fedora RPM is built
+and tested, the `copr` job points the COPR package at the tag and builds it
+(steps 3 and 4 below), in parallel with the GitHub release. The job waits for
+every chroot, so a failed COPR build shows as a failed job. Pre-releases are
+not sent to COPR. Steps 3 and 4 are still the way to build by hand, for
+example to retry.
+
+The COPR API token in `COPR_CONFIG` expires 180 days after it was created.
+When it does, the `copr` job fails with "renew the API token": get a new
+config from <https://copr.fedorainfracloud.org/api/> and replace the secret
+**[human]**.
+
 Steps marked **[human]** need the maintainer's COPR login or push rights.
 
 ## 1. Prepare
@@ -41,11 +54,12 @@ git tag -a vX.Y.Z -m "JetSked X.Y.Z"
 git push origin vX.Y.Z
 ```
 
-The tag starts the GitHub release workflow as well. A pre-release tag
-`vX.Y.Z-<id>` becomes `Release: 0.1.<id>`, which sorts before the final
-version; anyone with the repository enabled still receives it.
+The tag starts the GitHub release workflow, which also starts the COPR
+build. A pre-release tag `vX.Y.Z-<id>` is not sent to COPR automatically;
+built by hand, it becomes `Release: 0.1.<id>`, which sorts before the final
+version, but anyone with the repository enabled would still receive it.
 
-## 3. Point COPR at the tag **[human]**
+## 3. Point COPR at the tag (automatic; by hand **[human]**)
 
 ```sh
 copr-cli edit-package-scm kareiva/jetsked \
@@ -60,7 +74,7 @@ copr-cli edit-package-scm kareiva/jetsked \
 
 `edit-package-scm` needs every option again, not only `--commit`.
 
-## 4. Build **[human]**
+## 4. Build (automatic; by hand **[human]**)
 
 ```sh
 copr-cli build-package kareiva/jetsked --name jetsked

@@ -19,6 +19,10 @@
 # provenance attestation for every package (`gh attestation verify FILE
 # --owner kareiva`). A tag build fails without the key; a dry run is unsigned.
 #
+# COPR (secret COPR_CONFIG, the copr-cli config): after the RPM job, a final
+# tag is also built in the COPR project kareiva/jetsked (COPR.md), alongside
+# the GitHub release. Pre-releases and dry runs are not sent to COPR.
+#
 # workflow_dispatch is a dry run: it builds both packages, versioned from the
 # newest v* tag (0.0.0 without one), and uploads them as workflow artifacts,
 # but creates no release.
@@ -209,6 +213,53 @@ jobs:
     with:
       version: ${{ needs.check.outputs.version }}
       prerelease: ${{ needs.check.outputs.prerelease }}
+
+  copr:
+    # Once the Fedora RPM built and passed its tests here, COPR builds the same
+    # tag for every Fedora chroot of kareiva/jetsked (COPR.md), in parallel with
+    # the GitHub release. Pre-releases are not sent: everyone with the COPR
+    # repository enabled would get them.
+    name: COPR build
+    needs: [check, rpm]
+    if: >-
+      github.event_name == 'push' && github.ref_type == 'tag' &&
+      needs.check.outputs.prerelease == ''
+    runs-on: ubuntu-latest   # host only; copr-cli runs in the distro container
+    container: registry.fedoraproject.org/fedora:44
+    timeout-minutes: 180     # copr-cli waits for all chroots, aarch64 included
+    steps:
+      - name: Install copr-cli
+        run: dnf -y install copr-cli
+
+      - name: Build the tag in COPR
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ -z "$COPR_CONFIG" ]; then
+            echo "::error::the COPR_CONFIG secret is missing (the copr-cli config from https://copr.fedorainfracloud.org/api/)"
+            exit 1
+          fi
+          config="$RUNNER_TEMP/copr"
+          trap 'rm -f "$config"' EXIT
+          (umask 077 && printf '%s\n' "$COPR_CONFIG" > "$config")
+          copr() { copr-cli --config "$config" "$@"; }
+          # the token expires every 180 days; fail early with a clear message
+          if ! copr whoami >/dev/null; then
+            echo "::error::copr-cli cannot log in: renew the API token and update the COPR_CONFIG secret"
+            exit 1
+          fi
+          # edit-package-scm needs every option again, not only --commit
+          copr edit-package-scm kareiva/jetsked \
+            --name jetsked \
+            --clone-url "https://github.com/${GITHUB_REPOSITORY}.git" \
+            --commit "$TAG" \
+            --spec packaging/rpm/jetsked.spec \
+            --type git \
+            --method make_srpm \
+            --webhook-rebuild off
+          # waits for every chroot, so a failed COPR build fails this job
+          copr build-package kareiva/jetsked --name jetsked
 
   release:
     name: GitHub Release
