@@ -1,15 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 The JetSked contributors
 
-# The version comes from the release tag, never from this file: the release
-# workflow builds with `--define "jetsked_version X.Y.Z"`, and a pre-release
-# tag vX.Y.Z-<id> adds `--define "prerelease <id>"` (Release 0.1.<id>, which
-# sorts before the final release's 1).
+# The version comes from the release tag, never from this file.
+# packaging/rpm/make-srpm.sh (COPR, local builds) writes jetsked_version,
+# prerelease and jetsked_release into the copy of this spec inside the SRPM;
+# `rpmbuild --define "jetsked_version X.Y.Z"` works as well. A pre-release tag
+# vX.Y.Z-<id> gives Release 0.1.<id>, which sorts before the final release.
+# jetsked_release (default 1) is raised to rebuild a version after a
+# packaging-only fix.
 %{!?jetsked_version:%global jetsked_version 0.0.0}
+%{!?jetsked_release:%global jetsked_release 1}
 
 Name:           jetsked
 Version:        %{jetsked_version}
-Release:        %{?prerelease:0.1.%{prerelease}}%{!?prerelease:1}%{?dist}
+Release:        %{?prerelease:0.1.%{prerelease}}%{!?prerelease:%{jetsked_release}}%{?dist}
 Summary:        Aircraft-scatter propagation prediction for amateur radio
 License:        GPL-3.0-only
 URL:            https://github.com/kareiva/JetSked
@@ -26,6 +30,7 @@ BuildRequires:  qt6-qtserialport-devel
 BuildRequires:  qtkeychain-qt6-devel
 BuildRequires:  hamlib-devel
 BuildRequires:  libzip-devel
+BuildRequires:  zlib-ng-compat-devel
 BuildRequires:  libzstd-devel
 BuildRequires:  sqlite-devel
 BuildRequires:  catch-devel
@@ -48,6 +53,8 @@ of AirScout by DL2ALF.
 %cmake_install
 
 %check
+# no display in mock or COPR; the release workflow sets the same
+export QT_QPA_PLATFORM=offscreen
 desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.kareiva.JetSked.desktop
 appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/io.github.kareiva.JetSked.metainfo.xml
 %ctest

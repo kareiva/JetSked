@@ -440,7 +440,13 @@ The spec already does most of this. Points that apply:
 
 ## 7. Repository changes needed before the first COPR build (proposals)
 
-None of these are made yet. They are proposals for the maintainer.
+**Status (2026-12-14):** P1–P5 are made (`packaging/rpm/make-srpm.sh`,
+`.copr/Makefile`, `packaging/rpm/jetsked.spec`). P6–P9 are still proposals.
+
+`make-srpm.sh` builds from the tag itself (`git archive <tag>` and the spec as
+it is in that tag), so a checkout's uncommitted changes never reach a release
+SRPM. For testing uncommitted changes in mock, `JETSKED_WORKTREE=1` packs the
+working tree instead, and `JETSKED_TAG=vX.Y.Z` names the version to use.
 
 **P1. `packaging/rpm/make-srpm.sh` (new): one SRPM builder for CI, COPR and
 local use. Required.** Outline:
