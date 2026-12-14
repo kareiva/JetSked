@@ -65,10 +65,10 @@ code; when a new rule is agreed, add it here.
     sets mine; a click on a plane tracks it and opens its details popup
     instead. **One tracked plane, two places:** picking a plane on the map
     or in the plane list tracks it in both (the list selects its row, the
-    map rings it) and the status bar shows its azimuth, elevation and
-    distance from my station. A second click on it, Esc (on the map or in
-    the list, once the details popup is closed), the status bar's Stop or
-    Planes ▸ Stop tracking stop it; a plane no longer reported is announced
+    map rings it), and the path tool bar shows its azimuth, elevation and
+    distance from my station after Show path. A second click on it, Esc (on
+    the map or in the list, once the details popup is closed), the Stop
+    button next to the read-out or Planes ▸ Stop tracking stop it; a plane no longer reported is announced
     as lost.
 18. **Planes are drawn as aircraft silhouettes pointing where they fly**
     (from their last two positions). Until a path is shown they are plain
@@ -80,3 +80,10 @@ code; when a new rule is agreed, add it here.
 
 19. Metric first, with the aviation unit second where pilots use it:
     altitude in m (ft), speed in km/h (kt).
+
+## Controls
+
+20. **Every button looks like a button**: a visible frame or background in
+    every state, not only on hover. Flat (auto-raise) tool buttons, plain
+    clickable text and link-styled buttons are not used for actions; this
+    includes buttons in the tool bar and the status bar.

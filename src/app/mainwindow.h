@@ -37,8 +37,8 @@ class QComboBox;
 class QLabel;
 class QLineEdit;
 class QProgressBar;
+class QPushButton;
 class QTabWidget;
-class QToolButton;
 class QAction;
 class QTableView;
 class QTableWidget;
@@ -174,9 +174,11 @@ private:
     QActionGroup *m_provider_group = nullptr; ///< View ▸ Map
     QLabel *m_status_path = nullptr;
     QPointer<QLabel> m_plane_info;        ///< plane details overlay on the map
-    QToolButton *m_status_feed = nullptr; ///< per-feed counts; opens the feed options
+    QPushButton *m_status_feed = nullptr; ///< per-feed counts; opens the feed options
     QLabel *m_status_elevation = nullptr;
-    QWidget *m_track_box = nullptr; ///< tracked plane read-out and its Stop button
+    QWidget *m_track_box = nullptr;       ///< tracked plane read-out and its Stop button
+    QAction *m_track_action = nullptr;    ///< m_track_box in the path tool bar
+    QAction *m_track_separator = nullptr; ///< separator before it
     QLabel *m_status_track = nullptr;
     QAction *m_stop_tracking = nullptr; ///< Planes ▸ Stop tracking
     gui::PlaneTrackingController *m_tracking = nullptr;

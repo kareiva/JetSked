@@ -51,7 +51,6 @@
 #include <QTableWidget>
 #include <QTimer>
 #include <QToolBar>
-#include <QToolButton>
 #include <QUrl>
 
 #include <algorithm>
@@ -261,6 +260,31 @@ void MainWindow::buildUi()
     });
     bar->addWidget(show);
 
+    // tracked plane, after Show path: direction and distance from my station,
+    // and a Stop button. A tool bar shows or hides a widget through its action.
+    m_track_box = new QWidget(this);
+    auto *track_layout = new QHBoxLayout(m_track_box);
+    track_layout->setContentsMargins(6, 0, 0, 0);
+    m_status_track = new QLabel(m_track_box);
+    m_status_track->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    // right-aligned in a width that fits the longest usual read-out, so the
+    // Stop button stays put while the numbers change
+    m_status_track->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_status_track->setMinimumWidth(m_status_track->fontMetrics().horizontalAdvance(
+        tr("%1  az %2°  el %3°  %4 km")
+            .arg(QStringLiteral("WWWW8888"), QStringLiteral("888.8"), QStringLiteral("-88.8"),
+                 QStringLiteral("8888.8"))));
+    auto *stop_track = new QPushButton(tr("Stop"), m_track_box);
+    stop_track->setToolTip(tr("Stop tracking the plane"));
+    // m_tracking is created further down, before any click can arrive
+    connect(stop_track, &QPushButton::clicked, this, [this] { m_tracking->stop(); });
+    track_layout->addWidget(m_status_track);
+    track_layout->addWidget(stop_track);
+    m_track_separator = bar->addSeparator();
+    m_track_action = bar->addWidget(m_track_box);
+    m_track_separator->setVisible(false);
+    m_track_action->setVisible(false);
+
     // path charts in tabs, like AirScout: the propagation view (up to the
     // planes' altitudes, where terrain is a thin line) and the terrain view
     // zoomed to the ground with the line of sight
@@ -315,27 +339,10 @@ void MainWindow::buildUi()
     });
 
     m_status_path = new QLabel(this);
-    m_status_feed = new QToolButton(this);
-    m_status_feed->setAutoRaise(true);
-    m_status_feed->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    connect(m_status_feed, &QToolButton::clicked, this, [this] { showOptionsAt(OptionsPage::Feeds); });
+    m_status_feed = new QPushButton(this);
+    connect(m_status_feed, &QPushButton::clicked, this, [this] { showOptionsAt(OptionsPage::Feeds); });
     m_status_elevation = new QLabel(this);
-    // tracked plane: direction and distance from my station, and a Stop button
-    m_track_box = new QWidget(this);
-    auto *track_layout = new QHBoxLayout(m_track_box);
-    track_layout->setContentsMargins(0, 0, 0, 0);
-    m_status_track = new QLabel(m_track_box);
-    m_status_track->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    auto *stop_track = new QToolButton(m_track_box);
-    stop_track->setAutoRaise(true);
-    stop_track->setText(tr("Stop"));
-    stop_track->setToolTip(tr("Stop tracking the plane"));
-    connect(stop_track, &QToolButton::clicked, m_tracking, &gui::PlaneTrackingController::stop);
-    track_layout->addWidget(m_status_track);
-    track_layout->addWidget(stop_track);
-    m_track_box->hide();
     statusBar()->addWidget(m_status_path, 1);
-    statusBar()->addPermanentWidget(m_track_box);
     statusBar()->addPermanentWidget(m_status_elevation);
     statusBar()->addPermanentWidget(m_status_feed);
 
@@ -347,10 +354,9 @@ void MainWindow::buildUi()
     m_download_bar = new QProgressBar(m_download_box);
     m_download_bar->setMaximumWidth(160);
     m_download_bar->setTextVisible(true);
-    auto *cancel = new QToolButton(m_download_box);
-    cancel->setText(tr("Stop"));
+    auto *cancel = new QPushButton(tr("Stop"), m_download_box);
     cancel->setToolTip(tr("Stop the elevation download (tiles already downloaded are kept)"));
-    connect(cancel, &QToolButton::clicked, this, [this] {
+    connect(cancel, &QPushButton::clicked, this, [this] {
         m_download_cancelled = true;
         m_download.request_stop();
     });
@@ -1079,7 +1085,8 @@ void MainWindow::showTrackValues()
         return;
     m_status_track->setText(gui::trackReadout(*t));
     m_track_box->setToolTip(gui::trackDetails(*t, m_tracking->tracker()));
-    m_track_box->show();
+    m_track_separator->setVisible(true);
+    m_track_action->setVisible(true);
 }
 
 void MainWindow::onTrackingChanged(bool tracking)
@@ -1088,7 +1095,8 @@ void MainWindow::onTrackingChanged(bool tracking)
     hidePlaneInfo(); // the details of a plane no longer tracked (a map click reopens them)
     if (tracking)
         return;
-    m_track_box->hide();
+    m_track_separator->setVisible(false);
+    m_track_action->setVisible(false);
     m_status_track->clear();
 }
 
